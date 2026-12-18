@@ -10,6 +10,11 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <shell:SystemTray.ProgressIndicator>
         <shell:ProgressIndicator x:Name="PageProgress" IsVisible="False" IsIndeterminate="True"/>
     </shell:SystemTray.ProgressIndicator>
@@ -22,20 +27,29 @@
 
         <!-- Заголовок в стиле Windows Phone -->
         <StackPanel Grid.Row="0" Margin="12,17,0,28">
-            <TextBlock Text="{Binding Path=LocalizedResources.ApplicationTitle, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextNormalStyle}"/>
-            <TextBlock x:Name="PageHeader" Text="{Binding Path=LocalizedResources.SelectBoard, Source={StaticResource LocalizedStrings}}" Margin="9,-7,0,0" Style="{StaticResource PhoneTextTitle1Style}"/>
+            <TextBlock Text="{Binding Path=LocalizedResources.ApplicationTitle, Source={StaticResource LocalizedStrings}}"
+                       Style="{StaticResource PhoneTextNormalStyle}"
+                       Foreground="{StaticResource PinRedBrush}"/>
+            <TextBlock x:Name="PageHeader"
+                       Text="{Binding Path=LocalizedResources.SelectBoard, Source={StaticResource LocalizedStrings}}"
+                       Margin="9,-7,0,0"
+                       Style="{StaticResource PhoneTextTitle1Style}"/>
         </StackPanel>
 
         <!-- Крупный список досок в стиле Metro Full Mode ListPicker -->
-        <phone:LongListSelector x:Name="BoardsList" 
-                                Grid.Row="1" 
+        <phone:LongListSelector x:Name="BoardsList"
+                                Grid.Row="1"
                                 Margin="12,0,0,0"
                                 SelectionChanged="OnBoardSelectionChanged">
             <phone:LongListSelector.ItemTemplate>
                 <DataTemplate>
-                    <Border Padding="12,14" Margin="0,0,16,10" Background="#1AFFFFFF">
-                        <TextBlock Text="{Binding Name}" 
-                                   FontSize="28" 
+                    <Border Padding="14,14"
+                            Margin="0,0,16,10"
+                            Background="{StaticResource CardSurfaceBrush}"
+                            BorderBrush="{StaticResource PinRedBrush}"
+                            BorderThickness="3,0,0,0">
+                        <TextBlock Text="{Binding Name}"
+                                   FontSize="28"
                                    FontWeight="Light"
                                    TextTrimming="WordEllipsis"/>
                     </Border>

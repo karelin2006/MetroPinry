@@ -11,10 +11,15 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <shell:SystemTray.ProgressIndicator>
-        <shell:ProgressIndicator x:Name="BoardProgress" 
-                                 IsVisible="False" 
-                                 IsIndeterminate="True" 
+        <shell:ProgressIndicator x:Name="BoardProgress"
+                                 IsVisible="False"
+                                 IsIndeterminate="True"
                                  Text="{Binding Path=LocalizedResources.LoadingImage, Source={StaticResource LocalizedStrings}}"/>
     </shell:SystemTray.ProgressIndicator>
 
@@ -26,67 +31,82 @@
 
         <!-- Шапка страницы с индикатором приватности -->
         <StackPanel Grid.Row="0" Margin="18,17,0,16">
-            <TextBlock Text="{Binding Path=LocalizedResources.BoardLabel, Source={StaticResource LocalizedStrings}}" 
-                       Style="{StaticResource PhoneTextNormalStyle}"/>
+            <TextBlock Text="{Binding Path=LocalizedResources.BoardLabel, Source={StaticResource LocalizedStrings}}"
+                       Style="{StaticResource PhoneTextNormalStyle}"
+                       Foreground="{StaticResource PinRedBrush}"/>
             <StackPanel Orientation="Horizontal" Margin="0,-7,0,0">
-                <TextBlock x:Name="BoardVisibilityIcon" 
-                           FontFamily="Segoe UI Symbol" 
-                           FontSize="38" 
-                           Margin="0,0,8,0" 
-                           VerticalAlignment="Center" 
-                           Opacity="0.7"/>
-                <TextBlock x:Name="BoardTitle" 
-                           Text="name" 
-                           Style="{StaticResource PhoneTextTitle1Style}" 
-                           Margin="0" 
+                <TextBlock x:Name="BoardVisibilityIcon"
+                           FontFamily="Segoe UI Symbol"
+                           FontSize="38"
+                           Margin="0,0,8,0"
+                           VerticalAlignment="Center"
+                           Foreground="{StaticResource PinRedBrush}"
+                           Opacity="0.9"/>
+                <TextBlock x:Name="BoardTitle"
+                           Text="name"
+                           Style="{StaticResource PhoneTextTitle1Style}"
+                           Margin="0"
                            VerticalAlignment="Center"/>
             </StackPanel>
         </StackPanel>
 
         <!-- Сетка пинов -->
-        <phone:LongListSelector x:Name="BoardPinsList" 
-                                Grid.Row="1" 
+        <phone:LongListSelector x:Name="BoardPinsList"
+                                Grid.Row="1"
                                 Margin="18,0,0,0"
                                 LayoutMode="Grid"
                                 GridCellSize="224,224"
+                                ItemRealized="BoardPinsList_ItemRealized"
                                 SelectionChanged="OnPinSelectionChanged">
             <phone:LongListSelector.ItemTemplate>
                 <DataTemplate>
-                    <Grid Width="212" Height="212" Margin="0,0,12,12" Background="#1AFFFFFF">
+                    <Border Width="212"
+                            Height="212"
+                            Margin="0,0,12,12"
+                            Background="{StaticResource CardSurfaceBrush}"
+                            BorderBrush="{StaticResource PinRedBrush}"
+                            BorderThickness="0,0,0,2">
                         <!-- Контекстное меню пина -->
                         <toolkit:ContextMenuService.ContextMenu>
                             <toolkit:ContextMenu>
-                                <toolkit:MenuItem Header="{Binding Path=LocalizedResources.Edit, Source={StaticResource LocalizedStrings}}" 
+                                <toolkit:MenuItem Header="{Binding Path=LocalizedResources.Edit, Source={StaticResource LocalizedStrings}}"
                                                   Click="OnEditPinContextClick"/>
-                                <toolkit:MenuItem Header="{Binding Path=LocalizedResources.Delete, Source={StaticResource LocalizedStrings}}" 
+                                <toolkit:MenuItem Header="{Binding Path=LocalizedResources.Delete, Source={StaticResource LocalizedStrings}}"
                                                   Click="OnDeletePinContextClick"/>
                             </toolkit:ContextMenu>
                         </toolkit:ContextMenuService.ContextMenu>
 
-                        <Image Stretch="UniformToFill">
-                            <Image.Source>
-                                <BitmapImage UriSource="{Binding DisplayThumbnailUrl}" 
-                                             CreateOptions="BackgroundCreation"
-                                             DecodePixelWidth="212"/>
-                            </Image.Source>
-                        </Image>
+                        <Grid>
+                            <Image Stretch="UniformToFill">
+                                <Image.Source>
+                                    <BitmapImage UriSource="{Binding DisplayThumbnailUrl}"
+                         CreateOptions="BackgroundCreation"
+                         DecodePixelWidth="212"
+                         ImageFailed="OnPinImageFailed"/>
+                                </Image.Source>
+                            </Image>
 
-                        <Border VerticalAlignment="Bottom" Background="#B2000000" Padding="8,6">
-                            <TextBlock Text="{Binding Description}" 
-                                       FontSize="14" 
-                                       Foreground="White" 
-                                       MaxHeight="36" 
-                                       TextWrapping="Wrap" 
-                                       TextTrimming="WordEllipsis"/>
-                        </Border>
-                    </Grid>
+                            <Border VerticalAlignment="Bottom" Background="#B2000000" Padding="8,6">
+                                <TextBlock Text="{Binding Description}"
+                   FontSize="14"
+                   Foreground="White"
+                   MaxHeight="36"
+                   TextWrapping="Wrap"
+                   TextTrimming="WordEllipsis"/>
+                            </Border>
+                        </Grid>
+
+                    </Border>
                 </DataTemplate>
             </phone:LongListSelector.ItemTemplate>
         </phone:LongListSelector>
     </Grid>
 
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar IsVisible="True" IsMenuEnabled="False">
+        <shell:ApplicationBar IsVisible="True"
+                              IsMenuEnabled="False"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/add.png" Text="add pin" Click="OnAddPinToBoardAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/edit.png" Text="edit" Click="OnEditBoardAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/delete.png" Text="delete" Click="OnDeleteBoardAppBarClick"/>

@@ -26,6 +26,13 @@ namespace MetroPinry
         private bool _isPageLoaded = false;
         private int _lastPanoramaIndex = -1;
 
+        private DateTime _lastLoadMoreTime = DateTime.MinValue;
+        private static readonly TimeSpan LoadMoreCooldown = TimeSpan.FromMilliseconds(800);
+
+        private string _nextSearchPinsUrl;
+        private bool _isLoadingMoreSearch;
+        private int _searchRequestId;
+
         public static Pin LastViewedPin = null;
 
         public MainViewModel ViewModel
@@ -136,13 +143,15 @@ namespace MetroPinry
             if (!App.ViewModel.IsDataLoaded || App.ViewModel.RecentPins.Count == 0 || forceRefresh)
             {
                 HasReachedEnd = false;
+                _lastLoadMoreTime = DateTime.UtcNow;
                 await App.ViewModel.LoadDataAsync();
+                _lastLoadMoreTime = DateTime.UtcNow;
                 ResetFeedScrollToTop();
             }
 
             if (SearchBox != null && !string.IsNullOrWhiteSpace(SearchBox.Text))
             {
-                PerformSearch(SearchBox.Text.Trim());
+                await PerformSearchAsync(SearchBox.Text.Trim());
             }
 
             UpdateAppBarLocalization();
@@ -343,16 +352,19 @@ namespace MetroPinry
             }
         }
 
-        private void OnSearchTextChanged(object sender, TextChangedEventArgs e)
+        private async void OnSearchTextChanged(object sender, TextChangedEventArgs e)
         {
             string query = SearchBox.Text != null ? SearchBox.Text.Trim() : string.Empty;
-            PerformSearch(query);
+            await PerformSearchAsync(query);
         }
 
-        private void PerformSearch(string query)
+
+        private async System.Threading.Tasks.Task PerformSearchAsync(string query)
         {
+            int requestId = ++_searchRequestId;
             _filteredBoards.Clear();
             _filteredPins.Clear();
+            _nextSearchPinsUrl = null;
 
             if (string.IsNullOrWhiteSpace(query))
             {
@@ -363,43 +375,46 @@ namespace MetroPinry
                 return;
             }
 
+            await System.Threading.Tasks.Task.Delay(350);
+            if (requestId != _searchRequestId) return;
+
             string cleanQuery = query.TrimStart('#');
 
+            // 1. Локальный поиск по доскам
             if (App.ViewModel.Boards != null)
             {
-                var matchedBoards = App.ViewModel.Boards
-                    .Where(b => !string.IsNullOrEmpty(b.Name) &&
-                                b.Name.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0)
-                    .ToList();
-
-                foreach (var b in matchedBoards)
+                foreach (var b in App.ViewModel.Boards)
                 {
-                    _filteredBoards.Add(b);
-                }
-            }
-
-            var allPins = new List<Pin>();
-            if (App.ViewModel.RecentPins != null) allPins.AddRange(App.ViewModel.RecentPins);
-            if (App.ViewModel.UserPins != null)
-            {
-                foreach (var up in App.ViewModel.UserPins)
-                {
-                    if (!allPins.Any(p => p.Id == up.Id))
+                    if (!string.IsNullOrEmpty(b.Name) &&
+                        b.Name.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0)
                     {
-                        allPins.Add(up);
+                        _filteredBoards.Add(b);
                     }
                 }
             }
 
-            var matchedPins = allPins.Where(p =>
-                (!string.IsNullOrEmpty(p.Description) && p.Description.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0) ||
-                (p.Tags != null && p.Tags.Any(t => t != null && t.TrimStart('#').IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0))
-            ).ToList();
-
-            foreach (var p in matchedPins)
+            // 2. Серверный поиск по пинам (описание + теги)
+            try
             {
-                _filteredPins.Add(p);
+                var api = new PinryApiService();
+                var resp = await api.SearchPinsAsync(cleanQuery, limit: 20, offset: 0);
+                if (requestId != _searchRequestId) return;
+
+                if (resp != null && resp.Results != null)
+                {
+                    _nextSearchPinsUrl = resp.Next;
+                    foreach (var p in resp.Results)
+                    {
+                        _filteredPins.Add(p);
+                    }
+                }
             }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("SEARCH ERROR: " + ex.Message);
+            }
+
+            if (requestId != _searchRequestId) return;
 
             bool hasBoards = _filteredBoards.Count > 0;
             bool hasPins = _filteredPins.Count > 0;
@@ -417,6 +432,121 @@ namespace MetroPinry
                 SearchEmptyState.Visibility = Visibility.Collapsed;
             }
         }
+
+
+
+
+        private bool MatchesPin(Pin p, string cleanQuery)
+        {
+            if (!string.IsNullOrEmpty(p.Description) &&
+                p.Description.IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0)
+            {
+                return true;
+            }
+
+            if (p.Tags != null)
+            {
+                foreach (var t in p.Tags)
+                {
+                    if (!string.IsNullOrEmpty(t) &&
+                        t.TrimStart('#').IndexOf(cleanQuery, StringComparison.OrdinalIgnoreCase) >= 0)
+                    {
+                        return true;
+                    }
+                }
+            }
+
+            return false;
+        }
+
+        private void MainPanorama_Loaded(object sender, RoutedEventArgs e)
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (FeedList != null)
+                {
+                    HideScrollBar(FeedList);
+                }
+            });
+        }
+
+
+        private async System.Threading.Tasks.Task LoadMoreSearchPinsAsync()
+        {
+            if (_isLoadingMoreSearch || string.IsNullOrEmpty(_nextSearchPinsUrl)) return;
+
+            _isLoadingMoreSearch = true;
+            try
+            {
+                System.Diagnostics.Debug.WriteLine("LOAD MORE SEARCH URL: " + _nextSearchPinsUrl);
+
+                var api = new PinryApiService();
+                var resp = await api.GetPinsPageAsync(_nextSearchPinsUrl);
+
+                if (resp != null && resp.Results != null && resp.Results.Count > 0)
+                {
+                    _nextSearchPinsUrl = resp.Next;
+                    int added = 0;
+                    foreach (var p in resp.Results)
+                    {
+                        if (!_filteredPins.Any(existing => existing.Id == p.Id))
+                        {
+                            _filteredPins.Add(p);
+                            added++;
+                        }
+                    }
+                    System.Diagnostics.Debug.WriteLine("LOAD MORE SEARCH ADDED: " + added + ", NEXT: " + (_nextSearchPinsUrl ?? "null"));
+                }
+                else
+                {
+                    _nextSearchPinsUrl = null;
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("SEARCH LOAD MORE ERROR: " + ex.Message);
+            }
+            finally
+            {
+                _isLoadingMoreSearch = false;
+            }
+        }
+
+        private async void OnLoadMoreSearchPinsClick(object sender, RoutedEventArgs e)
+        {
+            await LoadMoreSearchPinsAsync();
+        }
+
+        private async void FoundPinsList_ItemRealized(object sender, ItemRealizationEventArgs e)
+        {
+            if (_isLoadingMoreSearch || string.IsNullOrEmpty(_nextSearchPinsUrl)) return;
+            if (e.ItemKind != LongListSelectorItemKind.Item || e.Container == null) return;
+
+            var pin = e.Container.Content as Pin;
+            if (pin != null && _filteredPins.Count > 0)
+            {
+                int currentIdx = _filteredPins.IndexOf(pin);
+                if (currentIdx >= _filteredPins.Count - 6)
+                {
+                    await LoadMoreSearchPinsAsync();
+                }
+            }
+        }
+
+        private void OnFoundPinSelectionChanged(object sender, SelectionChangedEventArgs e)
+        {
+            var selector = sender as LongListSelector;
+            if (selector == null || selector.SelectedItem == null) return;
+
+            var pin = selector.SelectedItem as Pin;
+            selector.SelectedItem = null;
+
+            LastViewedPin = pin;
+            BoardDetailsPage.SelectedBoard = null;
+            PinDetailPage.SelectedPin = pin;
+            NavigationService.Navigate(new Uri("/Views/PinDetailPage.xaml", UriKind.Relative));
+        }
+
 
         private void OnFoundBoardTap(object sender, System.Windows.Input.GestureEventArgs e)
         {
@@ -486,10 +616,12 @@ namespace MetroPinry
         private async void OnRefreshAppBarClick(object sender, EventArgs e)
         {
             HasReachedEnd = false;
+            _lastLoadMoreTime = DateTime.UtcNow;
             await App.ViewModel.LoadDataAsync();
+            _lastLoadMoreTime = DateTime.UtcNow;
             if (SearchBox != null && !string.IsNullOrWhiteSpace(SearchBox.Text))
             {
-                PerformSearch(SearchBox.Text.Trim());
+                await PerformSearchAsync(SearchBox.Text.Trim());
             }
             ResetFeedScrollToTop();
         }
@@ -612,7 +744,10 @@ namespace MetroPinry
 
         private async void FeedList_ItemRealized(object sender, ItemRealizationEventArgs e)
         {
-            if (App.ViewModel.IsLoadingMore || HasReachedEnd) return;
+            if (App.ViewModel.IsBusy || App.ViewModel.IsLoadingMore || HasReachedEnd) return;
+            if (e.ItemKind != LongListSelectorItemKind.Item || e.Container == null) return;
+
+            if (DateTime.UtcNow - _lastLoadMoreTime < LoadMoreCooldown) return;
 
             var pin = e.Container.Content as Pin;
             if (pin != null && App.ViewModel.RecentPins != null && App.ViewModel.RecentPins.Count > 0)
@@ -620,16 +755,11 @@ namespace MetroPinry
                 int total = App.ViewModel.RecentPins.Count;
                 int currentIdx = App.ViewModel.RecentPins.IndexOf(pin);
 
-                if (currentIdx >= total - 3)
+                if (currentIdx == total - 1)
                 {
-                    int beforeCount = App.ViewModel.RecentPins.Count;
+                    _lastLoadMoreTime = DateTime.UtcNow;
                     await App.ViewModel.LoadMorePinsAsync();
-                    int afterCount = App.ViewModel.RecentPins.Count;
-
-                    if (beforeCount == afterCount)
-                    {
-                        HasReachedEnd = true;
-                    }
+                    HasReachedEnd = !App.ViewModel.HasMorePins;
                 }
             }
         }
@@ -760,15 +890,5 @@ namespace MetroPinry
             }
         }
 
-        private void MainPanorama_Loaded(object sender, RoutedEventArgs e)
-        {
-            Dispatcher.BeginInvoke(() =>
-            {
-                if (FeedList != null)
-                {
-                    HideScrollBar(FeedList);
-                }
-            });
-        }
     }
 }

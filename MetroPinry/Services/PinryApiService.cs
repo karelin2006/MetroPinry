@@ -354,6 +354,83 @@ namespace MetroPinry.Services
             }
         }
 
+        public async Task<PinResponse> GetUserPinsAsync(string username, int limit = 20, int offset = 0)
+        {
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    AttachAuthToken(client);
+
+                    string url = string.Format(
+                        "{0}/api/v2/pins/?format=json&ordering=-id&limit={1}&offset={2}&submitter__username={3}&_nocache={4}",
+                        GetBaseUrl(), limit, offset, Uri.EscapeDataString(username), DateTime.Now.Ticks);
+
+                    string json = await client.GetStringAsync(url);
+                    return await Task.Run(() => JsonConvert.DeserializeObject<PinResponse>(json));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("GET USER PINS ERROR: " + ex.Message);
+                return new PinResponse { Results = new List<Pin>() };
+            }
+        }
+
+        public async Task<PinResponse> SearchPinsAsync(string query, int limit = 20, int offset = 0)
+        {
+            if (string.IsNullOrWhiteSpace(query))
+            {
+                return new PinResponse { Results = new List<Pin>() };
+            }
+
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    AttachAuthToken(client);
+
+                    string cleanQuery = query.Trim().TrimStart('#');
+                    string url = string.Format(
+                        "{0}/api/v2/pins/?format=json&ordering=-id&limit={1}&offset={2}&search={3}&_nocache={4}",
+                        GetBaseUrl(), limit, offset, Uri.EscapeDataString(cleanQuery), DateTime.Now.Ticks);
+
+                    System.Diagnostics.Debug.WriteLine("SEARCHING PINS: " + url);
+                    string json = await client.GetStringAsync(url);
+                    return await Task.Run(() => JsonConvert.DeserializeObject<PinResponse>(json));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("SEARCH PINS ERROR: " + ex.Message);
+                return new PinResponse { Results = new List<Pin>() };
+            }
+        }
+
+
+        public async Task<PinResponse> GetPinsBatchAsync(int limit = 100, int offset = 0)
+        {
+            try
+            {
+                using (var client = new HttpClient())
+                {
+                    AttachAuthToken(client);
+                    string url = string.Format(
+                        "{0}/api/v2/pins/?format=json&ordering=-id&limit={1}&offset={2}&_nocache={3}",
+                        GetBaseUrl(), limit, offset, DateTime.Now.Ticks);
+
+                    string json = await client.GetStringAsync(url);
+                    return await Task.Run(() => JsonConvert.DeserializeObject<PinResponse>(json));
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("BATCH PINS ERROR: " + ex.Message);
+                return null;
+            }
+        }
+
+
         public class ImageUploadResponse
         {
             [JsonProperty("url")]

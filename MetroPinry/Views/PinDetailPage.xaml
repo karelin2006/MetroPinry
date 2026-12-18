@@ -10,10 +10,15 @@
     SupportedOrientations="PortraitOrLandscape" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <shell:SystemTray.ProgressIndicator>
-        <shell:ProgressIndicator x:Name="AppProgressIndicator" 
-                                 IsVisible="False" 
-                                 IsIndeterminate="True" 
+        <shell:ProgressIndicator x:Name="AppProgressIndicator"
+                                 IsVisible="False"
+                                 IsIndeterminate="True"
                                  Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}"/>
     </shell:SystemTray.ProgressIndicator>
 
@@ -21,10 +26,12 @@
         <ScrollViewer HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
             <StackPanel Margin="18,12,18,30">
 
-                <!-- Контейнер изображения с черной подложкой -->
-                <Border Background="#FF000000" 
-                        Margin="0,0,0,16" 
-                        HorizontalAlignment="Center" 
+                <!-- Контейнер изображения с черной подложкой и красным акцентом снизу -->
+                <Border Background="#FF000000"
+                        BorderBrush="{StaticResource PinRedBrush}"
+                        BorderThickness="0,0,0,2"
+                        Margin="0,0,0,16"
+                        HorizontalAlignment="Center"
                         MaxWidth="444">
                     <Image x:Name="FullImage"
                            Stretch="Uniform"
@@ -40,51 +47,69 @@
                            TextWrapping="Wrap"
                            Margin="0,0,0,16"/>
 
-                <Rectangle Height="1" Fill="#33FFFFFF" Margin="0,0,0,16"/>
+                <Rectangle Height="1" Fill="#44E60023" Margin="0,0,0,16"/>
 
                 <!-- Блок метаданных -->
-                <Grid>
-                    <Grid.ColumnDefinitions>
-                        <ColumnDefinition Width="Auto"/>
-                        <ColumnDefinition Width="*"/>
-                    </Grid.ColumnDefinitions>
-                    <Grid.RowDefinitions>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                        <RowDefinition Height="Auto"/>
-                    </Grid.RowDefinitions>
+                <Border Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource PinRedBrush}"
+                        BorderThickness="3,0,0,0"
+                        Padding="14,12,14,6">
+                    <Grid>
+                        <Grid.ColumnDefinitions>
+                            <ColumnDefinition Width="Auto"/>
+                            <ColumnDefinition Width="*"/>
+                        </Grid.ColumnDefinitions>
+                        <Grid.RowDefinitions>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                            <RowDefinition Height="Auto"/>
+                        </Grid.RowDefinitions>
 
-                    <!-- Автор -->
-                    <TextBlock Grid.Row="0" Grid.Column="0" 
-                               Text="{Binding Path=LocalizedResources.Author, Source={StaticResource LocalizedStrings}}" 
-                               Style="{StaticResource PhoneTextSubtleStyle}" 
-                               Margin="0,0,12,8"/>
-                    <TextBlock x:Name="TxtAuthor" Grid.Row="0" Grid.Column="1" Text="—" FontWeight="SemiBold" Margin="0,0,0,8"/>
+                        <!-- Автор -->
+                        <TextBlock Grid.Row="0" Grid.Column="0"
+                                   Text="{Binding Path=LocalizedResources.Author, Source={StaticResource LocalizedStrings}}"
+                                   Style="{StaticResource PhoneTextSubtleStyle}"
+                                   Margin="0,0,12,8"/>
+                        <TextBlock x:Name="TxtAuthor" Grid.Row="0" Grid.Column="1" Text="—" FontWeight="SemiBold" Margin="0,0,0,8"/>
 
-                    <!-- Теги -->
-                    <TextBlock Grid.Row="1" Grid.Column="0" 
-                               Text="{Binding Path=LocalizedResources.Tags, Source={StaticResource LocalizedStrings}}" 
-                               Style="{StaticResource PhoneTextSubtleStyle}" 
-                               Margin="0,0,12,8"/>
-                    <TextBlock x:Name="TxtTags" Grid.Row="1" Grid.Column="1" Text="—" Foreground="{StaticResource PhoneAccentBrush}" TextWrapping="Wrap" Margin="0,0,0,8"/>
+                        <!-- Теги -->
+                        <TextBlock Grid.Row="1" Grid.Column="0"
+                                   Text="{Binding Path=LocalizedResources.Tags, Source={StaticResource LocalizedStrings}}"
+                                   Style="{StaticResource PhoneTextSubtleStyle}"
+                                   Margin="0,0,12,8"/>
+                        <TextBlock x:Name="TxtTags"
+                                   Grid.Row="1" Grid.Column="1"
+                                   Text="—"
+                                   Foreground="{StaticResource PinRedBrush}"
+                                   TextWrapping="Wrap"
+                                   Margin="0,0,0,8"/>
 
-                    <!-- Доступ -->
-                    <TextBlock Grid.Row="2" Grid.Column="0" 
-                               Text="{Binding Path=LocalizedResources.Access, Source={StaticResource LocalizedStrings}}" 
-                               Style="{StaticResource PhoneTextSubtleStyle}" 
-                               Margin="0,0,12,8"/>
-                    <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
-                        <TextBlock x:Name="TxtVisibilityIcon" FontFamily="Segoe UI Symbol" Margin="0,0,6,0" VerticalAlignment="Center"/>
-                        <TextBlock x:Name="TxtVisibility" Text="—" VerticalAlignment="Center"/>
-                    </StackPanel>
-                </Grid>
+                        <!-- Доступ -->
+                        <TextBlock Grid.Row="2" Grid.Column="0"
+                                   Text="{Binding Path=LocalizedResources.Access, Source={StaticResource LocalizedStrings}}"
+                                   Style="{StaticResource PhoneTextSubtleStyle}"
+                                   Margin="0,0,12,8"/>
+                        <StackPanel Grid.Row="2" Grid.Column="1" Orientation="Horizontal" Margin="0,0,0,8">
+                            <TextBlock x:Name="TxtVisibilityIcon"
+                                       FontFamily="Segoe UI Symbol"
+                                       Foreground="{StaticResource PinRedBrush}"
+                                       Margin="0,0,6,0"
+                                       VerticalAlignment="Center"/>
+                            <TextBlock x:Name="TxtVisibility" Text="—" VerticalAlignment="Center"/>
+                        </StackPanel>
+                    </Grid>
+                </Border>
 
             </StackPanel>
         </ScrollViewer>
     </Grid>
 
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar IsVisible="True" IsMenuEnabled="True" Mode="Default">
+        <shell:ApplicationBar IsVisible="True"
+                              IsMenuEnabled="True"
+                              Mode="Default"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/edit.png" Text="edit" Click="OnPrimaryActionAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/download.png" Text="download" Click="OnDownloadAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/delete.png" Text="delete" Click="OnDeleteAppBarClick"/>

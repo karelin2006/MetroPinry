@@ -11,10 +11,15 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <shell:SystemTray.ProgressIndicator>
-        <shell:ProgressIndicator x:Name="PinProgressIndicator" 
-                                 IsVisible="False" 
-                                 IsIndeterminate="True" 
+        <shell:ProgressIndicator x:Name="PinProgressIndicator"
+                                 IsVisible="False"
+                                 IsIndeterminate="True"
                                  Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}"/>
     </shell:SystemTray.ProgressIndicator>
 
@@ -25,19 +30,30 @@
         </Grid.RowDefinitions>
 
         <StackPanel Grid.Row="0" Margin="18,17,0,10">
-            <TextBlock Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextNormalStyle}"/>
-            <TextBlock x:Name="PageTitle" Text="{Binding Path=LocalizedResources.AddPin, Source={StaticResource LocalizedStrings}}" Margin="0,-7,0,0" Style="{StaticResource PhoneTextTitle1Style}"/>
+            <TextBlock Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}"
+                       Style="{StaticResource PhoneTextNormalStyle}"
+                       Foreground="{StaticResource PinRedBrush}"/>
+            <TextBlock x:Name="PageTitle"
+                       Text="{Binding Path=LocalizedResources.AddPin, Source={StaticResource LocalizedStrings}}"
+                       Margin="0,-7,0,0"
+                       Style="{StaticResource PhoneTextTitle1Style}"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1" Margin="12,0,12,0">
             <StackPanel Margin="6,0,6,24">
 
-                <Border Width="200" Height="200" Background="#1AFFFFFF" HorizontalAlignment="Left" Margin="6,0,0,16">
+                <Border Width="200"
+                        Height="200"
+                        Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource PinRedBrush}"
+                        BorderThickness="0,0,0,2"
+                        HorizontalAlignment="Left"
+                        Margin="6,0,0,16">
                     <Grid>
-                        <TextBlock x:Name="PlaceholderText" 
-                                   Text="{Binding Path=LocalizedResources.NoImageSelected, Source={StaticResource LocalizedStrings}}" 
-                                   Style="{StaticResource PhoneTextSubtleStyle}" 
-                                   VerticalAlignment="Center" 
+                        <TextBlock x:Name="PlaceholderText"
+                                   Text="{Binding Path=LocalizedResources.NoImageSelected, Source={StaticResource LocalizedStrings}}"
+                                   Style="{StaticResource PhoneTextSubtleStyle}"
+                                   VerticalAlignment="Center"
                                    HorizontalAlignment="Center"/>
                         <Image x:Name="ImagePreview" Stretch="UniformToFill" Visibility="Collapsed"/>
                     </Grid>
@@ -49,43 +65,55 @@
                         <ColumnDefinition Width="*"/>
                         <ColumnDefinition Width="Auto"/>
                     </Grid.ColumnDefinitions>
-                    <Button x:Name="BtnPickImage" 
-                            Content="{Binding Path=LocalizedResources.ChooseFromGallery, Source={StaticResource LocalizedStrings}}" 
-                            Click="OnPickImageClick" 
+                    <Button x:Name="BtnPickImage"
+                            Content="{Binding Path=LocalizedResources.ChooseFromGallery, Source={StaticResource LocalizedStrings}}"
+                            Background="{StaticResource PinRedBrush}"
+                            BorderBrush="{StaticResource PinRedBrush}"
+                            Foreground="White"
+                            Click="OnPickImageClick"
                             Margin="0,0,6,0"/>
-                    <Button x:Name="BtnClearImage" 
-                            Grid.Column="1" 
-                            Content="{Binding Path=LocalizedResources.Clear, Source={StaticResource LocalizedStrings}}" 
-                            Click="OnClearImageClick" 
+                    <Button x:Name="BtnClearImage"
+                            Grid.Column="1"
+                            Content="{Binding Path=LocalizedResources.Clear, Source={StaticResource LocalizedStrings}}"
+                            Click="OnClearImageClick"
                             Visibility="Collapsed"/>
                 </Grid>
 
-                <TextBlock Text="{Binding Path=LocalizedResources.ImageUrl, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="6,4,0,0"/>
+                <TextBlock Text="{Binding Path=LocalizedResources.ImageUrl, Source={StaticResource LocalizedStrings}}"
+                           Style="{StaticResource PhoneTextSubtleStyle}"
+                           Foreground="{StaticResource PinRedBrush}"
+                           Margin="6,4,0,0"/>
                 <TextBox x:Name="TxtImageUrl" InputScope="Url" TextChanged="OnImageUrlChanged" Margin="-6,0,-6,8"/>
 
-                <TextBlock Text="{Binding Path=LocalizedResources.Description, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="6,4,0,0"/>
+                <TextBlock Text="{Binding Path=LocalizedResources.Description, Source={StaticResource LocalizedStrings}}"
+                           Style="{StaticResource PhoneTextSubtleStyle}"
+                           Foreground="{StaticResource PinRedBrush}"
+                           Margin="6,4,0,0"/>
                 <TextBox x:Name="TxtDescription" TextWrapping="Wrap" AcceptsReturn="True" Height="90" Margin="-6,0,-6,8"/>
 
-                <TextBlock Text="{Binding Path=LocalizedResources.TagsInputHint, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="6,4,0,0"/>
-                <TextBox x:Name="TxtTags" 
-                         TextChanged="OnTagsTextChanged" 
+                <TextBlock Text="{Binding Path=LocalizedResources.TagsInputHint, Source={StaticResource LocalizedStrings}}"
+                           Style="{StaticResource PhoneTextSubtleStyle}"
+                           Foreground="{StaticResource PinRedBrush}"
+                           Margin="6,4,0,0"/>
+                <TextBox x:Name="TxtTags"
+                         TextChanged="OnTagsTextChanged"
                          Margin="-6,0,-6,0"/>
 
                 <!-- Выпадающий список совпадений для ручного выбора пальцем -->
-                <Border x:Name="TagsPopupBorder" 
-                        Background="{StaticResource PhoneChromeBrush}" 
-                        BorderBrush="{StaticResource PhoneSubtleBrush}" 
-                        BorderThickness="1" 
-                        Margin="0,0,0,8" 
-                        MaxHeight="180" 
+                <Border x:Name="TagsPopupBorder"
+                        Background="{StaticResource CardSurfaceBrush}"
+                        BorderBrush="{StaticResource PinRedBrush}"
+                        BorderThickness="1"
+                        Margin="0,0,0,8"
+                        MaxHeight="180"
                         Visibility="Collapsed">
-                    <ListBox x:Name="SuggestedTagsList" 
+                    <ListBox x:Name="SuggestedTagsList"
                              SelectionChanged="OnSuggestedTagTap">
                         <ListBox.ItemTemplate>
                             <DataTemplate>
                                 <Border Padding="12,10">
-                                    <TextBlock Text="{Binding}" 
-                                               FontSize="20" 
+                                    <TextBlock Text="{Binding}"
+                                               FontSize="20"
                                                Foreground="{StaticResource PhoneForegroundBrush}"/>
                                 </Border>
                             </DataTemplate>
@@ -95,20 +123,22 @@
 
                 <!-- Выбор доски и кнопка "Создать доску" (скрываются при редактировании) -->
                 <StackPanel x:Name="BoardSelectionPanel" Margin="0,8,0,0">
-                    <TextBlock Text="{Binding Path=LocalizedResources.BoardLabel, Source={StaticResource LocalizedStrings}}" 
-                               Style="{StaticResource PhoneTextSubtleStyle}" 
+                    <TextBlock Text="{Binding Path=LocalizedResources.BoardLabel, Source={StaticResource LocalizedStrings}}"
+                               Style="{StaticResource PhoneTextSubtleStyle}"
+                               Foreground="{StaticResource PinRedBrush}"
                                Margin="6,0,0,0"/>
 
                     <toolkit:ListPicker x:Name="BoardPicker" DisplayMemberPath="Name" Margin="6,0,6,0"/>
 
                     <Button x:Name="BtnCreateBoard"
-                            Content="{Binding Path=LocalizedResources.CreateBoardButton, Source={StaticResource LocalizedStrings}}" 
-                            Click="OnCreateNewBoardClick" 
+                            Content="{Binding Path=LocalizedResources.CreateBoardButton, Source={StaticResource LocalizedStrings}}"
+                            BorderBrush="{StaticResource PinRedBrush}"
+                            Click="OnCreateNewBoardClick"
                             Margin="-6,0,-6,12"/>
                 </StackPanel>
 
-                <CheckBox x:Name="ChkIsPrivate" 
-                          Content="{Binding Path=LocalizedResources.PrivatePinOption, Source={StaticResource LocalizedStrings}}" 
+                <CheckBox x:Name="ChkIsPrivate"
+                          Content="{Binding Path=LocalizedResources.PrivatePinOption, Source={StaticResource LocalizedStrings}}"
                           Margin="-12,0,0,12"/>
 
             </StackPanel>
@@ -116,7 +146,10 @@
     </Grid>
 
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar IsVisible="True" IsMenuEnabled="False">
+        <shell:ApplicationBar IsVisible="True"
+                              IsMenuEnabled="False"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/upload.png" Text="save" Click="OnSaveAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/cancel.png" Text="cancel" Click="OnCancelAppBarClick"/>
         </shell:ApplicationBar>

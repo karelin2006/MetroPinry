@@ -10,10 +10,15 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <shell:SystemTray.ProgressIndicator>
-        <shell:ProgressIndicator x:Name="BoardProgressIndicator" 
-                                 IsVisible="False" 
-                                 IsIndeterminate="True" 
+        <shell:ProgressIndicator x:Name="BoardProgressIndicator"
+                                 IsVisible="False"
+                                 IsIndeterminate="True"
                                  Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}"/>
     </shell:SystemTray.ProgressIndicator>
 
@@ -25,38 +30,56 @@
 
         <!-- Заголовок -->
         <StackPanel Grid.Row="0" Margin="18,17,0,10">
-            <TextBlock Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextNormalStyle}"/>
-            <TextBlock x:Name="PageTitle" Text="{Binding Path=LocalizedResources.CreateBoard, Source={StaticResource LocalizedStrings}}" Margin="0,-7,0,0" Style="{StaticResource PhoneTextTitle1Style}"/>
+            <TextBlock Text="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}"
+                       Style="{StaticResource PhoneTextNormalStyle}"
+                       Foreground="{StaticResource PinRedBrush}"/>
+            <TextBlock x:Name="PageTitle"
+                       Text="{Binding Path=LocalizedResources.CreateBoard, Source={StaticResource LocalizedStrings}}"
+                       Margin="0,-7,0,0"
+                       Style="{StaticResource PhoneTextTitle1Style}"/>
         </StackPanel>
 
         <!-- Форма -->
-        <ScrollViewer Grid.Row="1" Margin="12,0,12,0">
-            <StackPanel Margin="6,24,6,24">
+        <ScrollViewer Grid.Row="1" Margin="18,0,18,0">
+            <Border Background="{StaticResource CardSurfaceBrush}"
+                    BorderBrush="{StaticResource PinRedBrush}"
+                    BorderThickness="3,0,0,0"
+                    Padding="12,16,12,12"
+                    Margin="0,16,0,24"
+                    VerticalAlignment="Top">
+                <StackPanel>
 
-                <!-- Название доски -->
-                <TextBlock Text="{Binding Path=LocalizedResources.BoardName, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextSubtleStyle}" Margin="6,0,0,0"/>
-                <TextBox x:Name="TxtBoardName" 
-                         Margin="-6,0,-6,24"
-                         MaxLength="100"/>
+                    <!-- Название доски -->
+                    <TextBlock Text="{Binding Path=LocalizedResources.BoardName, Source={StaticResource LocalizedStrings}}"
+                               Style="{StaticResource PhoneTextSubtleStyle}"
+                               Foreground="{StaticResource PinRedBrush}"
+                               Margin="6,0,0,4"/>
+                    <TextBox x:Name="TxtBoardName"
+                             Margin="-6,0,-6,16"
+                             MaxLength="100"/>
 
-                <!-- Опция скрытой доски -->
-                <CheckBox x:Name="ChkIsPrivate" 
-                          Content="{Binding Path=LocalizedResources.PrivateBoardOption, Source={StaticResource LocalizedStrings}}" 
-                          Margin="-12,0,0,12"/>
+                    <!-- Опция скрытой доски -->
+                    <CheckBox x:Name="ChkIsPrivate"
+                              Content="{Binding Path=LocalizedResources.PrivateBoardOption, Source={StaticResource LocalizedStrings}}"
+                              Margin="-12,0,0,0"/>
 
-            </StackPanel>
+                </StackPanel>
+            </Border>
         </ScrollViewer>
     </Grid>
 
     <!-- ApplicationBar -->
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar IsVisible="True" IsMenuEnabled="False">
-            <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/upload.png" 
-                                           Text="save" 
-                                           Click="OnSaveAppBarClick"/>
-            <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/cancel.png" 
-                                           Text="cancel" 
-                                           Click="OnCancelAppBarClick"/>
+        <shell:ApplicationBar IsVisible="True"
+                              IsMenuEnabled="False"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
+            <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/upload.png"
+                                            Text="save"
+                                            Click="OnSaveAppBarClick"/>
+            <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/cancel.png"
+                                            Text="cancel"
+                                            Click="OnCancelAppBarClick"/>
         </shell:ApplicationBar>
     </phone:PhoneApplicationPage.ApplicationBar>
 

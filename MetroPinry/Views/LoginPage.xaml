@@ -11,17 +11,32 @@
     SupportedOrientations="Portrait" Orientation="Portrait"
     shell:SystemTray.IsVisible="True">
 
+    <phone:PhoneApplicationPage.Resources>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+    </phone:PhoneApplicationPage.Resources>
+
     <Grid x:Name="LayoutRoot" Background="Transparent">
         <Grid.RowDefinitions>
             <RowDefinition Height="Auto"/>
             <RowDefinition Height="*"/>
         </Grid.RowDefinitions>
 
-        <ProgressBar x:Name="LoginProgressBar" VerticalAlignment="Top" IsIndeterminate="True" Visibility="Collapsed" Margin="0" Foreground="{StaticResource PhoneAccentBrush}"/>
+        <ProgressBar x:Name="LoginProgressBar"
+                     VerticalAlignment="Top"
+                     IsIndeterminate="True"
+                     Visibility="Collapsed"
+                     Margin="0"
+                     Foreground="{StaticResource PinRedBrush}"/>
 
         <StackPanel Grid.Row="0" Margin="24,17,0,18">
-            <TextBlock Text="{Binding Path=LocalizedResources.ApplicationTitle, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextNormalStyle}"/>
-            <TextBlock x:Name="PageTitle" Text="{Binding Path=LocalizedResources.SignIn, Source={StaticResource LocalizedStrings}}" Margin="-3,-7,0,0" Style="{StaticResource PhoneTextTitle1Style}"/>
+            <TextBlock Text="{Binding Path=LocalizedResources.ApplicationTitle, Source={StaticResource LocalizedStrings}}"
+                       Style="{StaticResource PhoneTextNormalStyle}"
+                       Foreground="{StaticResource PinRedBrush}"/>
+            <TextBlock x:Name="PageTitle"
+                       Text="{Binding Path=LocalizedResources.SignIn, Source={StaticResource LocalizedStrings}}"
+                       Margin="-3,-7,0,0"
+                       Style="{StaticResource PhoneTextTitle1Style}"/>
         </StackPanel>
 
         <ScrollViewer Grid.Row="1">
@@ -29,13 +44,18 @@
 
                 <!-- БЛОК 1: СОХРАНЕННЫЕ АККАУНТЫ ДЛЯ БЫСТРОГО ВХОДА -->
                 <StackPanel x:Name="SavedAccountsSection" Visibility="Collapsed" Margin="0,0,0,16">
-                    <TextBlock Text="{Binding Path=LocalizedResources.ChooseAccount, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextGroupHeaderStyle}" Margin="-12,0,0,8"/>
+                    <TextBlock Text="{Binding Path=LocalizedResources.ChooseAccount, Source={StaticResource LocalizedStrings}}"
+                               Style="{StaticResource PhoneTextGroupHeaderStyle}"
+                               Foreground="{StaticResource PinRedBrush}"
+                               Margin="-12,0,0,8"/>
 
                     <ItemsControl x:Name="SavedAccountsList">
                         <ItemsControl.ItemTemplate>
                             <DataTemplate>
-                                <Border Margin="-12,0,-12,10" 
-                                        Background="#1AFFFFFF" 
+                                <Border Margin="-12,0,-12,10"
+                                        Background="{StaticResource CardSurfaceBrush}"
+                                        BorderBrush="{StaticResource PinRedBrush}"
+                                        BorderThickness="3,0,0,0"
                                         Padding="10,8"
                                         toolkit:TiltEffect.SuppressTilt="False"
                                         Tap="OnSavedAccountTap">
@@ -45,18 +65,18 @@
                                             <ColumnDefinition Width="*"/>
                                         </Grid.ColumnDefinitions>
 
-                                        <Border Grid.Column="0" Width="48" Height="48" Background="{StaticResource PhoneAccentBrush}">
+                                        <Border Grid.Column="0" Width="48" Height="48" Background="{StaticResource PinRedBrush}">
                                             <Image Source="{Binding LocalAvatar}" Stretch="UniformToFill"/>
                                         </Border>
 
                                         <StackPanel Grid.Column="1" Margin="12,0,0,0" VerticalAlignment="Center">
-                                            <TextBlock Text="{Binding Username}" 
-                                                       Style="{StaticResource PhoneTextLargeStyle}" 
+                                            <TextBlock Text="{Binding Username}"
+                                                       Style="{StaticResource PhoneTextLargeStyle}"
                                                        FontSize="20"
                                                        Margin="0"
                                                        TextTrimming="WordEllipsis"/>
-                                            <TextBlock Text="{Binding ServerUrl}" 
-                                                       Style="{StaticResource PhoneTextSubtleStyle}" 
+                                            <TextBlock Text="{Binding ServerUrl}"
+                                                       Style="{StaticResource PhoneTextSubtleStyle}"
                                                        FontSize="12"
                                                        Margin="0"
                                                        TextTrimming="WordEllipsis"/>
@@ -67,7 +87,10 @@
                         </ItemsControl.ItemTemplate>
                     </ItemsControl>
 
-                    <TextBlock Text="{Binding Path=LocalizedResources.OrEnterCredentials, Source={StaticResource LocalizedStrings}}" Style="{StaticResource PhoneTextGroupHeaderStyle}" Margin="-12,12,0,8"/>
+                    <TextBlock Text="{Binding Path=LocalizedResources.OrEnterCredentials, Source={StaticResource LocalizedStrings}}"
+                               Style="{StaticResource PhoneTextGroupHeaderStyle}"
+                               Foreground="{StaticResource PinRedBrush}"
+                               Margin="-12,12,0,8"/>
                 </StackPanel>
 
                 <!-- БЛОК 2: ФОРМА ВВОДА -->
@@ -115,13 +138,24 @@
                     </Grid>
                 </StackPanel>
 
-                <Button x:Name="ActionBtn" Content="{Binding Path=LocalizedResources.SignIn, Source={StaticResource LocalizedStrings}}" Margin="-12,0,-12,12" BorderThickness="2" Click="OnActionBtnClick"/>
+                <Button x:Name="ActionBtn"
+                        Content="{Binding Path=LocalizedResources.SignIn, Source={StaticResource LocalizedStrings}}"
+                        Margin="-12,4,-12,12"
+                        Background="{StaticResource PinRedBrush}"
+                        BorderBrush="{StaticResource PinRedBrush}"
+                        Foreground="White"
+                        BorderThickness="2"
+                        Click="OnActionBtnClick"/>
             </StackPanel>
         </ScrollViewer>
     </Grid>
 
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar Mode="Minimized" Opacity="0.99" IsMenuEnabled="True">
+        <shell:ApplicationBar Mode="Minimized"
+                              Opacity="0.99"
+                              IsMenuEnabled="True"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
             <shell:ApplicationBar.MenuItems>
                 <shell:ApplicationBarMenuItem Text="create account" Click="OnToggleModeClick" />
                 <shell:ApplicationBarMenuItem Text="use api token" Click="OnSwitchAuthModeClick" />

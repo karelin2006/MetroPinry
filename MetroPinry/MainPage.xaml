@@ -15,16 +15,33 @@
 
     <phone:PhoneApplicationPage.Resources>
         <local:BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
     </phone:PhoneApplicationPage.Resources>
 
     <Grid x:Name="LayoutRoot" Background="Transparent">
-        <phone:Panorama x:Name="MainPanorama" 
-                        Title="{Binding Path=LocalizedResources.AppTitle, Source={StaticResource LocalizedStrings}}" 
-                        SelectionChanged="MainPanorama_SelectionChanged" 
+        <phone:Panorama x:Name="MainPanorama"
+                        SelectionChanged="MainPanorama_SelectionChanged"
                         Loaded="MainPanorama_Loaded">
+            <phone:Panorama.TitleTemplate>
+                <DataTemplate>
+                    <StackPanel Orientation="Horizontal" Margin="0,42,0,0">
+                        <TextBlock Text="Metro"
+                                   FontSize="120"
+                                   FontFamily="Segoe WP Light"
+                                   Margin="0,0,0,-20"/>
+                        <TextBlock Text="Pinry"
+                                   FontSize="120"
+                                   FontFamily="Segoe WP Light"
+                                   Foreground="{StaticResource PinRedBrush}"
+                                   Margin="0,0,0,-20"/>
+                    </StackPanel>
+                </DataTemplate>
+            </phone:Panorama.TitleTemplate>
+
             <phone:Panorama.Background>
-                <ImageBrush ImageSource="/MetroPinry;component/Assets/PanoramaDarkGrain.png" 
-                            Opacity="0.4" 
+                <ImageBrush ImageSource="/MetroPinry;component/Assets/PanoramaDarkGrain.png"
+                            Opacity="0.4"
                             Stretch="UniformToFill"/>
             </phone:Panorama.Background>
 
@@ -38,26 +55,28 @@
 
                     <phone:LongListSelector.ListFooterTemplate>
                         <DataTemplate>
-                            <Grid Height="90" 
+                            <Grid Height="90"
                                   Margin="0,16,16,40"
                                   HorizontalAlignment="Stretch"
                                   Visibility="{Binding HasReachedEnd, ElementName=RootPage, Converter={StaticResource BoolToVisibilityConverter}}">
-                                <TextBlock Text="- end -" 
-                                           FontSize="22" 
+                                <TextBlock Text="- end -"
+                                           FontSize="22"
                                            FontWeight="Light"
                                            FontFamily="Segoe WP"
-                                           Opacity="0.45"
-                                           HorizontalAlignment="Center" 
+                                           Opacity="0.7"
+                                           HorizontalAlignment="Center"
                                            VerticalAlignment="Center"
-                                           Foreground="{StaticResource PhoneForegroundBrush}"/>
+                                           Foreground="{StaticResource PinRedBrush}"/>
                             </Grid>
                         </DataTemplate>
                     </phone:LongListSelector.ListFooterTemplate>
 
                     <phone:LongListSelector.ItemTemplate>
                         <DataTemplate>
-                            <Border Margin="0,0,16,14" 
-                                    Background="#1AFFFFFF"
+                            <Border Margin="0,0,16,14"
+                                    Background="{StaticResource CardSurfaceBrush}"
+                                    BorderBrush="{StaticResource PinRedBrush}"
+                                    BorderThickness="0,0,0,2"
                                     toolkit:TiltEffect.SuppressTilt="True"
                                     Hold="OnItemHold">
                                 <toolkit:ContextMenuService.ContextMenu>
@@ -67,20 +86,22 @@
                                     </toolkit:ContextMenu>
                                 </toolkit:ContextMenuService.ContextMenu>
                                 <StackPanel>
-                                    <Image Width="350" 
-                                           Height="350" 
-                                           HorizontalAlignment="Center" 
+                                    <Image Width="350"
+                                           Height="350"
+                                           HorizontalAlignment="Center"
                                            Stretch="UniformToFill">
                                         <Image.Source>
-                                            <BitmapImage UriSource="{Binding DisplayStandardUrl}" DecodePixelWidth="400"/>
+                                            <BitmapImage UriSource="{Binding DisplayStandardUrl}"
+                                                         CreateOptions="BackgroundCreation"
+                                                         DecodePixelWidth="400"/>
                                         </Image.Source>
                                     </Image>
 
-                                    <TextBlock Text="{Binding Description}" 
-                                               Margin="10,8" 
+                                    <TextBlock Text="{Binding Description}"
+                                               Margin="10,8"
                                                MaxHeight="42"
                                                TextWrapping="Wrap"
-                                               TextTrimming="WordEllipsis" 
+                                               TextTrimming="WordEllipsis"
                                                Style="{StaticResource PhoneTextNormalStyle}"/>
                                 </StackPanel>
                             </Border>
@@ -93,14 +114,14 @@
             <phone:PanoramaItem Header="{Binding Path=LocalizedResources.PanoramaBoards, Source={StaticResource LocalizedStrings}}" Width="420">
                 <phone:LongListSelector Margin="12,0,0,0"
                                         ItemsSource="{Binding Boards}"
-                                        LayoutMode="Grid" 
+                                        LayoutMode="Grid"
                                         GridCellSize="180,180"
                                         SelectionChanged="OnBoardSelectionChanged">
                     <phone:LongListSelector.ItemTemplate>
                         <DataTemplate>
-                            <Grid Width="170" Height="170" 
-                                  Margin="0,0,10,10" 
-                                  Background="{StaticResource PhoneAccentBrush}"
+                            <Grid Width="170" Height="170"
+                                  Margin="0,0,10,10"
+                                  Background="{StaticResource PinRedBrush}"
                                   toolkit:TiltEffect.SuppressTilt="True"
                                   Hold="OnItemHold">
                                 <toolkit:ContextMenuService.ContextMenu>
@@ -112,22 +133,22 @@
 
                                 <Image Stretch="UniformToFill">
                                     <Image.Source>
-                                        <BitmapImage UriSource="{Binding CoverImageUrl}" 
-                                                     CreateOptions="BackgroundCreation" 
+                                        <BitmapImage UriSource="{Binding CoverImageUrl}"
+                                                     CreateOptions="BackgroundCreation"
                                                      DecodePixelWidth="200"/>
                                     </Image.Source>
                                 </Image>
 
                                 <Border VerticalAlignment="Bottom" Background="#B2000000" Padding="8,6">
                                     <StackPanel>
-                                        <TextBlock Text="{Binding Name}" 
-                                                   FontWeight="Bold" 
-                                                   FontSize="20" 
+                                        <TextBlock Text="{Binding Name}"
+                                                   FontWeight="Bold"
+                                                   FontSize="20"
                                                    Foreground="White"
                                                    TextTrimming="WordEllipsis"/>
-                                        <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}" 
-                                                   Opacity="0.85" 
-                                                   FontSize="14" 
+                                        <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}"
+                                                   Opacity="0.85"
+                                                   FontSize="14"
                                                    Foreground="White"
                                                    Style="{StaticResource PhoneTextSubtleStyle}"/>
                                     </StackPanel>
@@ -153,71 +174,79 @@
                                           InputScope="Search"
                                           TextChanged="OnSearchTextChanged"/>
 
-                    <ScrollViewer Grid.Row="1" HorizontalScrollBarVisibility="Disabled" VerticalScrollBarVisibility="Auto">
-                        <StackPanel Margin="0,4,0,24">
+                    <phone:LongListSelector x:Name="FoundPinsList"
+                                            Grid.Row="1"
+                                            Margin="0,4,0,0"
+                                            LayoutMode="Grid"
+                                            GridCellSize="162,200"
+                                            ItemRealized="FoundPinsList_ItemRealized"
+                                            SelectionChanged="OnFoundPinSelectionChanged">
 
-                            <TextBlock x:Name="SearchEmptyState"
-                                       Text="{Binding Path=LocalizedResources.SearchEmptyState, Source={StaticResource LocalizedStrings}}"
-                                       Style="{StaticResource PhoneTextSubtleStyle}"
-                                       Margin="0,16,0,0"/>
+                        <phone:LongListSelector.ListHeader>
+                            <StackPanel Margin="0,0,0,8">
+                                <TextBlock x:Name="SearchEmptyState"
+                                           Text="{Binding Path=LocalizedResources.SearchEmptyState, Source={StaticResource LocalizedStrings}}"
+                                           Style="{StaticResource PhoneTextSubtleStyle}"
+                                           Margin="0,16,0,0"/>
 
-                            <StackPanel x:Name="FoundBoardsHeaderPanel" Visibility="Collapsed" Margin="0,0,0,20">
-                                <TextBlock Text="{Binding Path=LocalizedResources.PanoramaBoards, Source={StaticResource LocalizedStrings}}" 
-                                           Style="{StaticResource PhoneTextGroupHeaderStyle}" 
-                                           Margin="0,0,0,8"/>
+                                <StackPanel x:Name="FoundBoardsHeaderPanel" Visibility="Collapsed" Margin="0,0,0,4">
+                                    <TextBlock Text="{Binding Path=LocalizedResources.PanoramaBoards, Source={StaticResource LocalizedStrings}}"
+                                               Style="{StaticResource PhoneTextGroupHeaderStyle}"
+                                               Foreground="{StaticResource PinRedBrush}"
+                                               Margin="0,0,0,8"/>
 
-                                <ItemsControl x:Name="FoundBoardsList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,0,0,14" Tap="OnFoundBoardTap">
-                                                <TextBlock Text="{Binding Name}" 
-                                                    FontSize="24" 
-                                                    FontWeight="Normal" 
-                                                    Foreground="{StaticResource PhoneForegroundBrush}"
-                                                    TextTrimming="WordEllipsis"/>
-                                                <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}" 
-                                                    Style="{StaticResource PhoneTextSubtleStyle}" 
-                                                    FontSize="14"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
+                                    <ItemsControl x:Name="FoundBoardsList">
+                                        <ItemsControl.ItemTemplate>
+                                            <DataTemplate>
+                                                <StackPanel Margin="0,0,0,8" Tap="OnFoundBoardTap">
+                                                    <TextBlock Text="{Binding Name}"
+                                                               FontSize="24"
+                                                               FontWeight="Normal"
+                                                               Foreground="{StaticResource PhoneForegroundBrush}"
+                                                               TextTrimming="WordEllipsis"/>
+                                                    <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}"
+                                                               Style="{StaticResource PhoneTextSubtleStyle}"
+                                                               FontSize="14"/>
+                                                </StackPanel>
+                                            </DataTemplate>
+                                        </ItemsControl.ItemTemplate>
+                                    </ItemsControl>
+                                </StackPanel>
+
+                                <StackPanel x:Name="FoundPinsHeaderPanel" Visibility="Collapsed">
+                                    <TextBlock Text="{Binding Path=LocalizedResources.PanoramaFeed, Source={StaticResource LocalizedStrings}}"
+                                               Style="{StaticResource PhoneTextGroupHeaderStyle}"
+                                               Foreground="{StaticResource PinRedBrush}"
+                                               Margin="0,4,0,8"/>
+                                </StackPanel>
                             </StackPanel>
+                        </phone:LongListSelector.ListHeader>
 
-                            <StackPanel x:Name="FoundPinsHeaderPanel" Visibility="Collapsed">
-                                <TextBlock Text="{Binding Path=LocalizedResources.PanoramaFeed, Source={StaticResource LocalizedStrings}}" 
-                                           Style="{StaticResource PhoneTextGroupHeaderStyle}" 
-                                           Margin="0,0,0,12"/>
-
-                                <ItemsControl x:Name="FoundPinsList">
-                                    <ItemsControl.ItemTemplate>
-                                        <DataTemplate>
-                                            <StackPanel Margin="0,0,0,20" Tap="OnFoundPinTap">
-                                                <Rectangle Width="340" Height="220" HorizontalAlignment="Left">
-                                                    <Rectangle.Fill>
-                                                        <ImageBrush Stretch="UniformToFill">
-                                                            <ImageBrush.ImageSource>
-                                                                <BitmapImage UriSource="{Binding DisplayThumbnailUrl}" 
-                                                                             CreateOptions="BackgroundCreation" 
-                                                                             DecodePixelWidth="340"/>
-                                                            </ImageBrush.ImageSource>
-                                                        </ImageBrush>
-                                                    </Rectangle.Fill>
-                                                </Rectangle>
-                                                <TextBlock Text="{Binding Description}" 
-                                                           Style="{StaticResource PhoneTextNormalStyle}"
-                                                           Margin="0,8,0,0"
-                                                           MaxHeight="40"
-                                                           TextWrapping="Wrap"
-                                                           TextTrimming="WordEllipsis"/>
-                                            </StackPanel>
-                                        </DataTemplate>
-                                    </ItemsControl.ItemTemplate>
-                                </ItemsControl>
-                            </StackPanel>
-
-                        </StackPanel>
-                    </ScrollViewer>
+                        <phone:LongListSelector.ItemTemplate>
+                            <DataTemplate>
+                                <StackPanel Width="150" Margin="0,0,12,12">
+                                    <Rectangle Width="150" Height="150" HorizontalAlignment="Left">
+                                        <Rectangle.Fill>
+                                            <ImageBrush Stretch="UniformToFill">
+                                                <ImageBrush.ImageSource>
+                                                    <BitmapImage UriSource="{Binding DisplayThumbnailUrl}"
+                                                                 CreateOptions="BackgroundCreation"
+                                                                 DecodePixelWidth="180"/>
+                                                </ImageBrush.ImageSource>
+                                            </ImageBrush>
+                                        </Rectangle.Fill>
+                                    </Rectangle>
+                                    <TextBlock Text="{Binding Description}"
+                                               Style="{StaticResource PhoneTextNormalStyle}"
+                                               FontSize="15"
+                                               Margin="0,4,0,0"
+                                               MaxHeight="36"
+                                               TextWrapping="Wrap"
+                                               TextTrimming="WordEllipsis"/>
+                                </StackPanel>
+                            </DataTemplate>
+                        </phone:LongListSelector.ItemTemplate>
+                    </phone:LongListSelector>
                 </Grid>
             </phone:PanoramaItem>
 
@@ -231,7 +260,7 @@
 
                     <StackPanel Grid.Row="0" Margin="0,0,16,10">
                         <StackPanel Orientation="Horizontal" Margin="0,0,0,12">
-                            <Border Width="64" Height="64" Background="{StaticResource PhoneAccentBrush}">
+                            <Border Width="64" Height="64" Background="{StaticResource PinRedBrush}">
                                 <Image Source="{Binding CurrentUser.LocalAvatar}" Stretch="UniformToFill"/>
                             </Border>
                             <StackPanel Margin="14,0,0,0" VerticalAlignment="Center">
@@ -240,15 +269,17 @@
                             </StackPanel>
                         </StackPanel>
 
-                        <Border Background="#1AFFFFFF" 
-                                Padding="10,8" 
+                        <Border Background="{StaticResource CardSurfaceBrush}"
+                                BorderBrush="{StaticResource PinRedBrush}"
+                                BorderThickness="3,0,0,0"
+                                Padding="10,8"
                                 Margin="0,0,0,8"
                                 Tap="OnTokenTap">
                             <StackPanel>
-                                <TextBlock Text="{Binding Path=LocalizedResources.ApiTokenTapToCopy, Source={StaticResource LocalizedStrings}}" 
-                                           Style="{StaticResource PhoneTextSubtleStyle}" 
+                                <TextBlock Text="{Binding Path=LocalizedResources.ApiTokenTapToCopy, Source={StaticResource LocalizedStrings}}"
+                                           Style="{StaticResource PhoneTextSubtleStyle}"
                                            FontSize="11"/>
-                                <TextBlock Text="{Binding CurrentUser.Token}" 
+                                <TextBlock Text="{Binding CurrentUser.Token}"
                                            FontFamily="Courier New"
                                            FontSize="13"
                                            TextWrapping="Wrap"
@@ -256,8 +287,9 @@
                             </StackPanel>
                         </Border>
 
-                        <TextBlock Text="{Binding Path=LocalizedResources.MyBoards, Source={StaticResource LocalizedStrings}}" 
-                                   Style="{StaticResource PhoneTextGroupHeaderStyle}" 
+                        <TextBlock Text="{Binding Path=LocalizedResources.MyBoards, Source={StaticResource LocalizedStrings}}"
+                                   Style="{StaticResource PhoneTextGroupHeaderStyle}"
+                                   Foreground="{StaticResource PinRedBrush}"
                                    Margin="0,4,0,2"/>
                     </StackPanel>
 
@@ -269,9 +301,9 @@
                                             SelectionChanged="OnMyBoardSelectionChanged">
                         <phone:LongListSelector.ItemTemplate>
                             <DataTemplate>
-                                <Grid Width="185" Height="185" 
-                                      Margin="0,0,10,10" 
-                                      Background="{StaticResource PhoneAccentBrush}"
+                                <Grid Width="185" Height="185"
+                                      Margin="0,0,10,10"
+                                      Background="{StaticResource PinRedBrush}"
                                       toolkit:TiltEffect.SuppressTilt="True"
                                       Hold="OnItemHold">
                                     <toolkit:ContextMenuService.ContextMenu>
@@ -283,22 +315,22 @@
 
                                     <Image Stretch="UniformToFill">
                                         <Image.Source>
-                                            <BitmapImage UriSource="{Binding CoverImageUrl}" 
-                                                         CreateOptions="BackgroundCreation" 
+                                            <BitmapImage UriSource="{Binding CoverImageUrl}"
+                                                         CreateOptions="BackgroundCreation"
                                                          DecodePixelWidth="200"/>
                                         </Image.Source>
                                     </Image>
 
                                     <Border VerticalAlignment="Bottom" Background="#B2000000" Padding="8,6">
                                         <StackPanel>
-                                            <TextBlock Text="{Binding Name}" 
-                                                       FontWeight="Bold" 
-                                                       FontSize="18" 
+                                            <TextBlock Text="{Binding Name}"
+                                                       FontWeight="Bold"
+                                                       FontSize="18"
                                                        Foreground="White"
                                                        TextTrimming="WordEllipsis"/>
-                                            <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}" 
-                                                       Opacity="0.85" 
-                                                       FontSize="13" 
+                                            <TextBlock Text="{Binding PinsCount, StringFormat='{}{0} pins'}"
+                                                       Opacity="0.85"
+                                                       FontSize="13"
                                                        Foreground="White"
                                                        Style="{StaticResource PhoneTextSubtleStyle}"/>
                                         </StackPanel>
@@ -313,7 +345,12 @@
     </Grid>
 
     <phone:PhoneApplicationPage.ApplicationBar>
-        <shell:ApplicationBar IsVisible="True" IsMenuEnabled="True" Mode="Default" Opacity="0.99">
+        <shell:ApplicationBar IsVisible="True"
+                              IsMenuEnabled="True"
+                              Mode="Default"
+                              Opacity="0.99"
+                              BackgroundColor="#121212"
+                              ForegroundColor="White">
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/pin.png" Text="add" Click="OnAddAppBarClick"/>
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/refresh.png" Text="refresh" Click="OnRefreshAppBarClick"/>
             <shell:ApplicationBar.MenuItems>

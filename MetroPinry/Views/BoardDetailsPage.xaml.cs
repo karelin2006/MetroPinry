@@ -18,6 +18,17 @@ namespace MetroPinry.Views
     {
         public static Board SelectedBoard { get; set; }
         private readonly ObservableCollection<Pin> _boardPins = new ObservableCollection<Pin>();
+        private readonly HashSet<int> _loadedPinIds = new HashSet<int>();
+        private readonly PinryApiService _apiService = new PinryApiService();
+
+        private string _nextPinsUrl;
+        private bool _isLoading;
+        private bool _isLoadingMore;
+        private DateTime _lastLoadMoreTime = DateTime.MinValue;
+        private static readonly TimeSpan LoadMoreCooldown = TimeSpan.FromMilliseconds(800);
+
+        private int _allBoardOffset;
+        private bool _allBoardHasMore;
 
         public BoardDetailsPage()
         {
@@ -48,53 +59,249 @@ namespace MetroPinry.Views
             }
         }
 
+        private string NormalizePageUrl(string url)
+        {
+            if (string.IsNullOrEmpty(url)) return null;
+
+            string baseUrl = StorageService.ServerUrl ?? string.Empty;
+            if (baseUrl.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                url.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                return "http://" + url.Substring("https://".Length);
+            }
+            return url;
+        }
+
         private async System.Threading.Tasks.Task LoadPinsAsync()
         {
-            if (SelectedBoard == null) return;
+            if (SelectedBoard == null || _isLoading) return;
 
+            _isLoading = true;
+            _nextPinsUrl = null;
+            _allBoardOffset = 0;
+            _allBoardHasMore = false;
+            _lastLoadMoreTime = DateTime.UtcNow;
             SetProgress(true);
 
             // 1. Виртуальная доска "all" (все пины пользователя)
             if (SelectedBoard.Id == -1)
             {
-                _boardPins.Clear();
-                if (App.ViewModel.UserPins != null)
+                try
                 {
-                    foreach (var pin in App.ViewModel.UserPins)
+                    string username = App.ViewModel.CurrentUser != null
+                        ? App.ViewModel.CurrentUser.Username
+                        : null;
+
+                    if (string.IsNullOrEmpty(username))
                     {
-                        _boardPins.Add(pin);
+                        SetProgress(false);
+                        _isLoading = false;
+                        return;
                     }
+
+                    var resp = await _apiService.GetUserPinsAsync(username, limit: 20, offset: 0);
+
+                    Action apply = () =>
+                    {
+                        _boardPins.Clear();
+                        _loadedPinIds.Clear();
+
+                        if (resp != null && resp.Results != null)
+                        {
+                            if (resp.Count > 0)
+                            {
+                                SelectedBoard.PinsCount = resp.Count;
+                            }
+
+                            foreach (var pin in resp.Results)
+                            {
+                                if (_loadedPinIds.Add(pin.Id))
+                                {
+                                    _boardPins.Add(pin);
+                                }
+                            }
+
+                            _allBoardOffset = resp.Results.Count;
+                            _allBoardHasMore = !string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset);
+                            _nextPinsUrl = NormalizePageUrl(resp.Next);
+
+                            Debug.WriteLine(string.Format("ALL BOARD INIT: loaded={0}, total={1}, hasMore={2}, next={3}",
+                                resp.Results.Count, resp.Count, _allBoardHasMore, resp.Next ?? "null"));
+                        }
+
+                        _lastLoadMoreTime = DateTime.UtcNow;
+                        SetProgress(false);
+                        _isLoading = false;
+                    };
+
+                    if (Dispatcher.CheckAccess())
+                        apply();
+                    else
+                        Dispatcher.BeginInvoke(apply);
                 }
-                SetProgress(false);
+                catch (Exception ex)
+                {
+                    Debug.WriteLine("LOAD ALL USER PINS ERROR: " + ex.Message);
+                    Dispatcher.BeginInvoke(() =>
+                    {
+                        SetProgress(false);
+                        _isLoading = false;
+                    });
+                }
                 return;
             }
 
-            // 2. Реальная доска Pinry
+            // 2. Реальная доска Pinry (первая страница)
             try
             {
-                var api = new PinryApiService();
-                var resp = await api.GetBoardPinsAsync(SelectedBoard.Id, SelectedBoard.Name);
+                var resp = await _apiService.GetBoardPinsAsync(SelectedBoard.Id, SelectedBoard.Name);
 
-                Dispatcher.BeginInvoke(() =>
+                Action apply = () =>
                 {
                     _boardPins.Clear();
+                    _loadedPinIds.Clear();
+
                     if (resp != null && resp.Results != null)
                     {
+                        _nextPinsUrl = NormalizePageUrl(resp.Next);
                         Debug.WriteLine("ADDING PINS TO BOARD VIEW: " + resp.Results.Count);
+
                         foreach (var pin in resp.Results)
                         {
-                            _boardPins.Add(pin);
+                            if (_loadedPinIds.Add(pin.Id))
+                            {
+                                _boardPins.Add(pin);
+                            }
                         }
                     }
+
+                    _lastLoadMoreTime = DateTime.UtcNow;
                     SetProgress(false);
-                });
+                    _isLoading = false;
+                };
+
+                if (Dispatcher.CheckAccess())
+                    apply();
+                else
+                    Dispatcher.BeginInvoke(apply);
             }
             catch (Exception ex)
             {
                 Debug.WriteLine("LOAD BOARD PINS ERROR: " + ex.Message);
+                Dispatcher.BeginInvoke(() =>
+                {
+                    SetProgress(false);
+                    _isLoading = false;
+                });
+            }
+        }
+
+        private async System.Threading.Tasks.Task LoadMorePinsAsync()
+        {
+            if (SelectedBoard == null) return;
+            if (_isLoading || _isLoadingMore) return;
+
+            bool isAllBoard = (SelectedBoard.Id == -1);
+            if (isAllBoard && !_allBoardHasMore) return;
+            if (!isAllBoard && string.IsNullOrEmpty(_nextPinsUrl)) return;
+
+            _isLoadingMore = true;
+            SetProgress(true);
+
+            try
+            {
+                PinResponse resp;
+                if (isAllBoard)
+                {
+                    string username = App.ViewModel.CurrentUser != null
+                        ? App.ViewModel.CurrentUser.Username
+                        : null;
+
+                    if (string.IsNullOrEmpty(username))
+                    {
+                        return;
+                    }
+
+                    Debug.WriteLine(">>> ALL BOARD LOAD MORE OFFSET: " + _allBoardOffset);
+                    resp = await _apiService.GetUserPinsAsync(username, limit: 20, offset: _allBoardOffset);
+                }
+                else
+                {
+                    Debug.WriteLine(">>> BOARD NEXT PAGE: " + _nextPinsUrl);
+                    resp = await _apiService.GetPinsPageAsync(_nextPinsUrl);
+                }
+
+                Action apply = () =>
+                {
+                    if (resp != null && resp.Results != null && resp.Results.Count > 0)
+                    {
+                        if (isAllBoard)
+                        {
+                            _allBoardOffset += resp.Results.Count;
+                            _allBoardHasMore = !string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset);
+                        }
+                        else
+                        {
+                            _nextPinsUrl = NormalizePageUrl(resp.Next);
+                        }
+
+                        foreach (var pin in resp.Results)
+                        {
+                            if (_loadedPinIds.Add(pin.Id))
+                            {
+                                _boardPins.Add(pin);
+                            }
+                        }
+                    }
+                    else
+                    {
+                        if (isAllBoard)
+                            _allBoardHasMore = false;
+                        else
+                            _nextPinsUrl = null;
+                    }
+                };
+
+                if (Dispatcher.CheckAccess())
+                    apply();
+                else
+                    Dispatcher.BeginInvoke(apply);
+            }
+            catch (Exception ex)
+            {
+                Debug.WriteLine("LOAD MORE BOARD PINS ERROR: " + ex.Message);
+            }
+            finally
+            {
+                _isLoadingMore = false;
                 Dispatcher.BeginInvoke(() => SetProgress(false));
             }
         }
+
+        private void OnPinImageFailed(object sender, ExceptionRoutedEventArgs e)
+        {
+            var bmp = sender as System.Windows.Media.Imaging.BitmapImage;
+            Debug.WriteLine("IMAGE FAILED: " + (bmp != null ? bmp.UriSource : null) + " | " + (e.ErrorException != null ? e.ErrorException.Message : ""));
+        }
+
+
+        private async void BoardPinsList_ItemRealized(object sender, ItemRealizationEventArgs e)
+        {
+            if (SelectedBoard == null) return;
+            bool canLoadMore = (SelectedBoard.Id == -1) ? _allBoardHasMore : !string.IsNullOrEmpty(_nextPinsUrl);
+            if (_isLoading || _isLoadingMore || !canLoadMore) return;
+            if (e.ItemKind != LongListSelectorItemKind.Item || e.Container == null) return;
+
+            var pin = e.Container.Content as Pin;
+            if (pin == null || _boardPins.Count == 0) return;
+
+            int currentIdx = _boardPins.IndexOf(pin);
+            if (currentIdx >= _boardPins.Count - 6)
+            {
+                await LoadMorePinsAsync();
+            }
+        }
+
 
         private void SetProgress(bool isVisible)
         {
@@ -159,7 +366,7 @@ namespace MetroPinry.Views
             var pin = selector.SelectedItem as Pin;
             selector.SelectedItem = null;
 
-            PinDetailPage.SourceBoard = SelectedBoard; // Указываем, из какой доски открыт пин
+            PinDetailPage.SourceBoard = SelectedBoard;
             PinDetailPage.SelectedPin = pin;
             NavigationService.Navigate(new Uri("/Views/PinDetailPage.xaml", UriKind.Relative));
         }
@@ -206,14 +413,14 @@ namespace MetroPinry.Views
 
             if (result == MessageBoxResult.OK)
             {
-                var api = new PinryApiService();
-                bool success = await api.DeletePinAsync(pin.Id);
+                bool success = await _apiService.DeletePinAsync(pin.Id);
 
                 if (success)
                 {
                     Dispatcher.BeginInvoke(() =>
                     {
                         _boardPins.Remove(pin);
+                        _loadedPinIds.Remove(pin.Id);
 
                         if (App.ViewModel.RecentPins != null && App.ViewModel.RecentPins.Contains(pin))
                         {
@@ -255,8 +462,7 @@ namespace MetroPinry.Views
 
             SetProgress(true);
 
-            var api = new PinryApiService();
-            bool success = await api.DeleteBoardAsync(SelectedBoard.Id);
+            bool success = await _apiService.DeleteBoardAsync(SelectedBoard.Id);
 
             SetProgress(false);
 

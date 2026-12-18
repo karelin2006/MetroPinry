@@ -19,6 +19,10 @@
             <Setter Property="CharacterSpacing" Value="-35"/>
         </Style>
 
+        <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
+        <SolidColorBrush x:Key="PinRedSoftBrush" Color="#33E60023"/>
+        <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+
     </Application.Resources>
 
     <Application.ApplicationLifetimeObjects>

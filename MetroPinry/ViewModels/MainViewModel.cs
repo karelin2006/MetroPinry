@@ -14,6 +14,8 @@ namespace MetroPinry.ViewModels
     public class MainViewModel : INotifyPropertyChanged
     {
         private readonly PinryApiService _apiService;
+        private int _allUserPinsCount;
+        private Pin _latestUserPin;
 
         // Внутренний буфер предзагруженных пинов
         private readonly List<Pin> _pinsPool = new List<Pin>();
@@ -77,6 +79,10 @@ namespace MetroPinry.ViewModels
 
         public string NextPinsUrl { get; set; }
         public bool IsLoadingMore { get; set; }
+        public bool HasMorePins
+        {
+            get { return RecentPins.Count < _pinsPool.Count || !string.IsNullOrEmpty(NextPinsUrl); }
+        }
 
         public async Task LoadDataAsync()
         {
@@ -137,6 +143,12 @@ namespace MetroPinry.ViewModels
 
                     IsDataLoaded = true;
                     IsBusy = false;
+
+                    // Обновляем точный счётчик и обложку доски "all" в фоне, не тормозя старт
+                    if (user != null && !string.IsNullOrEmpty(user.Username))
+                    {
+                        var _ = RefreshAllBoardMetaAsync(user.Username);
+                    }
                 });
             }
             catch (Exception ex)
@@ -146,6 +158,39 @@ namespace MetroPinry.ViewModels
                     IsBusy = false;
                     MessageBox.Show("Не удалось загрузить данные: " + ex.Message, "Ошибка сети", MessageBoxButton.OK);
                 });
+            }
+        }
+
+        private async Task RefreshAllBoardMetaAsync(string username)
+        {
+            try
+            {
+                var userPinsResp = await _apiService.GetUserPinsAsync(username, limit: 1, offset: 0);
+                if (userPinsResp != null)
+                {
+                    _allUserPinsCount = userPinsResp.Count;
+                    _latestUserPin = userPinsResp.Results != null ? userPinsResp.Results.FirstOrDefault() : null;
+
+                    Deployment.Current.Dispatcher.BeginInvoke(() =>
+                    {
+                        var allBoard = UserBoardsWithAll.FirstOrDefault(b => b.Id == -1);
+                        if (allBoard != null)
+                        {
+                            if (_allUserPinsCount > 0)
+                            {
+                                allBoard.PinsCount = _allUserPinsCount;
+                            }
+                            if (_latestUserPin != null)
+                            {
+                                allBoard.Cover = _latestUserPin;
+                            }
+                        }
+                    });
+                }
+            }
+            catch (Exception ex)
+            {
+                System.Diagnostics.Debug.WriteLine("ALL BOARD META ERROR: " + ex.Message);
             }
         }
 
@@ -161,21 +206,8 @@ namespace MetroPinry.ViewModels
                 if (currentCount < _pinsPool.Count)
                 {
                     var nextChunk = _pinsPool.Skip(currentCount).Take(ChunkSize).ToList();
-
-                    Deployment.Current.Dispatcher.BeginInvoke(() =>
-                    {
-                        foreach (var pin in nextChunk)
-                        {
-                            if (!RecentPins.Any(p => p.Id == pin.Id))
-                            {
-                                RecentPins.Add(pin);
-                                CheckAndAddUserPin(pin);
-                            }
-                        }
-                        System.Diagnostics.Debug.WriteLine(string.Format("POURED FROM LOCAL POOL: +{0}. UI Visible: {1}/{2}", nextChunk.Count, RecentPins.Count, _pinsPool.Count));
-                        IsLoadingMore = false;
-                    });
-
+                    AddPinsToUi(nextChunk);
+                    System.Diagnostics.Debug.WriteLine(string.Format("POURED FROM LOCAL POOL: +{0}. UI Visible: {1}/{2}", nextChunk.Count, RecentPins.Count, _pinsPool.Count));
                     return;
                 }
 
@@ -190,7 +222,6 @@ namespace MetroPinry.ViewModels
                     {
                         NextPinsUrl = data.Next;
 
-                        // Дополняем пул новыми пинами
                         foreach (var pin in data.Results)
                         {
                             if (!_pinsPool.Any(p => p.Id == pin.Id))
@@ -200,35 +231,46 @@ namespace MetroPinry.ViewModels
                         }
 
                         var newChunk = data.Results.Take(ChunkSize).ToList();
-                        Deployment.Current.Dispatcher.BeginInvoke(() =>
-                        {
-                            foreach (var pin in newChunk)
-                            {
-                                if (!RecentPins.Any(p => p.Id == pin.Id))
-                                {
-                                    RecentPins.Add(pin);
-                                    CheckAndAddUserPin(pin);
-                                }
-                            }
-                            System.Diagnostics.Debug.WriteLine(string.Format("SERVER CHUNK LOADED: +{0}. UI Total: {1}", newChunk.Count, RecentPins.Count));
-                            IsLoadingMore = false;
-                        });
+                        AddPinsToUi(newChunk);
+                        System.Diagnostics.Debug.WriteLine(string.Format("SERVER CHUNK LOADED: +{0}. UI Total: {1}", newChunk.Count, RecentPins.Count));
                     }
                     else
                     {
                         NextPinsUrl = null;
-                        IsLoadingMore = false;
                     }
-                }
-                else
-                {
-                    IsLoadingMore = false;
                 }
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine("LOAD MORE EXCEPTION: " + ex.Message);
+            }
+            finally
+            {
                 IsLoadingMore = false;
+            }
+        }
+
+        private void AddPinsToUi(List<Pin> chunk)
+        {
+            Action apply = () =>
+            {
+                foreach (var pin in chunk)
+                {
+                    if (!RecentPins.Any(p => p.Id == pin.Id))
+                    {
+                        RecentPins.Add(pin);
+                        CheckAndAddUserPin(pin);
+                    }
+                }
+            };
+
+            if (Deployment.Current.Dispatcher.CheckAccess())
+            {
+                apply();
+            }
+            else
+            {
+                Deployment.Current.Dispatcher.BeginInvoke(apply);
             }
         }
 
@@ -250,6 +292,8 @@ namespace MetroPinry.ViewModels
             CurrentUser = null;
             NextPinsUrl = null;
             IsLoadingMore = false;
+            _allUserPinsCount = 0;
+            _latestUserPin = null;
             _pinsPool.Clear();
 
             if (Deployment.Current.Dispatcher.CheckAccess())
@@ -273,16 +317,14 @@ namespace MetroPinry.ViewModels
         {
             UserBoardsWithAll.Clear();
 
-            var latestPin = UserPins?.FirstOrDefault();
-
             // Виртуальная доска "all"
             var allBoard = new Board
             {
                 Id = -1,
                 Name = "all",
-                PinsCount = UserPins != null ? UserPins.Count : 0,
+                PinsCount = _allUserPinsCount > 0 ? _allUserPinsCount : (UserPins != null ? UserPins.Count : 0),
                 IsPrivate = false,
-                Cover = latestPin // Передаем пин напрямую в качестве обложки доски
+                Cover = _latestUserPin ?? UserPins?.FirstOrDefault()
             };
 
             UserBoardsWithAll.Add(allBoard);
