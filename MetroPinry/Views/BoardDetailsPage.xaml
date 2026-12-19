@@ -5,6 +5,7 @@
     xmlns:phone="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone"
     xmlns:shell="clr-namespace:Microsoft.Phone.Shell;assembly=Microsoft.Phone"
     xmlns:toolkit="clr-namespace:Microsoft.Phone.Controls;assembly=Microsoft.Phone.Controls.Toolkit"
+    xmlns:services="clr-namespace:MetroPinry.Services"
     FontFamily="{StaticResource PhoneFontFamilyNormal}"
     FontSize="{StaticResource PhoneFontSizeNormal}"
     Foreground="{StaticResource PhoneForegroundBrush}"
@@ -77,28 +78,27 @@
                         </toolkit:ContextMenuService.ContextMenu>
 
                         <Grid>
-                            <Image Stretch="UniformToFill">
-                                <Image.Source>
-                                    <BitmapImage UriSource="{Binding DisplayThumbnailUrl}"
-                         CreateOptions="BackgroundCreation"
-                         DecodePixelWidth="212"
-                         ImageFailed="OnPinImageFailed"/>
-                                </Image.Source>
-                            </Image>
+                            <Image Stretch="UniformToFill"
+                                   services:PinImageLoader.Pin="{Binding}"/>
 
                             <Border VerticalAlignment="Bottom" Background="#B2000000" Padding="8,6">
                                 <TextBlock Text="{Binding Description}"
-                   FontSize="14"
-                   Foreground="White"
-                   MaxHeight="36"
-                   TextWrapping="Wrap"
-                   TextTrimming="WordEllipsis"/>
+                                           FontSize="14"
+                                           Foreground="White"
+                                           MaxHeight="36"
+                                           TextWrapping="Wrap"
+                                           TextTrimming="WordEllipsis"/>
                             </Border>
                         </Grid>
 
                     </Border>
                 </DataTemplate>
             </phone:LongListSelector.ItemTemplate>
+            <phone:LongListSelector.ListFooterTemplate>
+                <DataTemplate>
+                    <Border Height="1" Background="Transparent"/>
+                </DataTemplate>
+            </phone:LongListSelector.ListFooterTemplate>
         </phone:LongListSelector>
     </Grid>
 

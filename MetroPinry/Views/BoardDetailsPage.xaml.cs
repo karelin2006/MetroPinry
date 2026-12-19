@@ -24,11 +24,12 @@ namespace MetroPinry.Views
         private string _nextPinsUrl;
         private bool _isLoading;
         private bool _isLoadingMore;
-        private DateTime _lastLoadMoreTime = DateTime.MinValue;
-        private static readonly TimeSpan LoadMoreCooldown = TimeSpan.FromMilliseconds(800);
+        private bool _pendingLoadMore;
+        private const int MaxBoardPins = int.MaxValue;
 
         private int _allBoardOffset;
         private bool _allBoardHasMore;
+        private int _loadSessionId;
 
         public BoardDetailsPage()
         {
@@ -42,11 +43,13 @@ namespace MetroPinry.Views
 
             if (SelectedBoard != null)
             {
+                LogMemory("enter " + SelectedBoard.Id);
                 UpdateBoardHeader();
                 ConfigureAppBar();
 
                 if (e.NavigationMode != NavigationMode.Back)
                 {
+                    PinImageLoader.ResetSession();
                     await LoadPinsAsync();
                 }
             }
@@ -56,6 +59,32 @@ namespace MetroPinry.Views
                 {
                     NavigationService.GoBack();
                 }
+            }
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            base.OnNavigatedFrom(e);
+
+            if (e.NavigationMode == NavigationMode.Back)
+            {
+                _loadSessionId++;
+                _isLoading = false;
+                _isLoadingMore = false;
+                _pendingLoadMore = false;
+                _nextPinsUrl = null;
+                _allBoardHasMore = false;
+
+                PinImageLoader.ResetSession();
+
+                if (BoardPinsList != null)
+                {
+                    BoardPinsList.SelectedItem = null;
+                }
+
+                _boardPins.Clear();
+                _loadedPinIds.Clear();
+                LogMemory("back");
             }
         }
 
@@ -76,11 +105,14 @@ namespace MetroPinry.Views
         {
             if (SelectedBoard == null || _isLoading) return;
 
+            int sessionId = ++_loadSessionId;
             _isLoading = true;
+            _pendingLoadMore = false;
             _nextPinsUrl = null;
             _allBoardOffset = 0;
             _allBoardHasMore = false;
-            _lastLoadMoreTime = DateTime.UtcNow;
+            _boardPins.Clear();
+            _loadedPinIds.Clear();
             SetProgress(true);
 
             // 1. Виртуальная доска "all" (все пины пользователя)
@@ -99,10 +131,13 @@ namespace MetroPinry.Views
                         return;
                     }
 
-                    var resp = await _apiService.GetUserPinsAsync(username, limit: 20, offset: 0);
+                    var resp = await _apiService.GetUserPinsAsync(username, limit: 12, offset: 0);
+                    if (sessionId != _loadSessionId) return;
 
                     Action apply = () =>
                     {
+                        if (sessionId != _loadSessionId) return;
+
                         _boardPins.Clear();
                         _loadedPinIds.Clear();
 
@@ -115,6 +150,7 @@ namespace MetroPinry.Views
 
                             foreach (var pin in resp.Results)
                             {
+                                if (_boardPins.Count >= MaxBoardPins) break;
                                 if (_loadedPinIds.Add(pin.Id))
                                 {
                                     _boardPins.Add(pin);
@@ -122,16 +158,28 @@ namespace MetroPinry.Views
                             }
 
                             _allBoardOffset = resp.Results.Count;
-                            _allBoardHasMore = !string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset);
+                            _allBoardHasMore = (_boardPins.Count < MaxBoardPins) &&
+                                               (!string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset));
                             _nextPinsUrl = NormalizePageUrl(resp.Next);
 
                             Debug.WriteLine(string.Format("ALL BOARD INIT: loaded={0}, total={1}, hasMore={2}, next={3}",
                                 resp.Results.Count, resp.Count, _allBoardHasMore, resp.Next ?? "null"));
+                            LogMemory("all loaded " + _boardPins.Count);
                         }
 
-                        _lastLoadMoreTime = DateTime.UtcNow;
+                        if (_boardPins.Count > 0)
+                        {
+                            ResetBoardScrollToTop();
+                        }
+
                         SetProgress(false);
                         _isLoading = false;
+
+                        if ((_allBoardHasMore && _boardPins.Count <= 12) || _pendingLoadMore)
+                        {
+                            _pendingLoadMore = false;
+                            var ignored = LoadMorePinsAsync();
+                        }
                     };
 
                     if (Dispatcher.CheckAccess())
@@ -144,6 +192,7 @@ namespace MetroPinry.Views
                     Debug.WriteLine("LOAD ALL USER PINS ERROR: " + ex.Message);
                     Dispatcher.BeginInvoke(() =>
                     {
+                        if (sessionId != _loadSessionId) return;
                         SetProgress(false);
                         _isLoading = false;
                     });
@@ -155,29 +204,46 @@ namespace MetroPinry.Views
             try
             {
                 var resp = await _apiService.GetBoardPinsAsync(SelectedBoard.Id, SelectedBoard.Name);
+                if (sessionId != _loadSessionId) return;
 
                 Action apply = () =>
                 {
+                    if (sessionId != _loadSessionId) return;
+
                     _boardPins.Clear();
                     _loadedPinIds.Clear();
 
                     if (resp != null && resp.Results != null)
                     {
                         _nextPinsUrl = NormalizePageUrl(resp.Next);
+                        Debug.WriteLine("BOARD INIT NEXT: " + (_nextPinsUrl ?? "null"));
                         Debug.WriteLine("ADDING PINS TO BOARD VIEW: " + resp.Results.Count);
 
                         foreach (var pin in resp.Results)
                         {
+                            if (_boardPins.Count >= MaxBoardPins) break;
                             if (_loadedPinIds.Add(pin.Id))
                             {
                                 _boardPins.Add(pin);
                             }
                         }
+
+                        LogMemory("loaded " + _boardPins.Count);
                     }
 
-                    _lastLoadMoreTime = DateTime.UtcNow;
+                    if (_boardPins.Count > 0)
+                    {
+                        ResetBoardScrollToTop();
+                    }
+
                     SetProgress(false);
                     _isLoading = false;
+
+                    if ((!string.IsNullOrEmpty(_nextPinsUrl) && _boardPins.Count <= 12) || _pendingLoadMore)
+                    {
+                        _pendingLoadMore = false;
+                        var ignored = LoadMorePinsAsync();
+                    }
                 };
 
                 if (Dispatcher.CheckAccess())
@@ -190,6 +256,7 @@ namespace MetroPinry.Views
                 Debug.WriteLine("LOAD BOARD PINS ERROR: " + ex.Message);
                 Dispatcher.BeginInvoke(() =>
                 {
+                    if (sessionId != _loadSessionId) return;
                     SetProgress(false);
                     _isLoading = false;
                 });
@@ -199,12 +266,13 @@ namespace MetroPinry.Views
         private async System.Threading.Tasks.Task LoadMorePinsAsync()
         {
             if (SelectedBoard == null) return;
-            if (_isLoading || _isLoadingMore) return;
+            if (_isLoading || _isLoadingMore || _boardPins.Count >= MaxBoardPins) return;
 
             bool isAllBoard = (SelectedBoard.Id == -1);
             if (isAllBoard && !_allBoardHasMore) return;
             if (!isAllBoard && string.IsNullOrEmpty(_nextPinsUrl)) return;
 
+            int sessionId = _loadSessionId;
             _isLoadingMore = true;
             SetProgress(true);
 
@@ -223,7 +291,7 @@ namespace MetroPinry.Views
                     }
 
                     Debug.WriteLine(">>> ALL BOARD LOAD MORE OFFSET: " + _allBoardOffset);
-                    resp = await _apiService.GetUserPinsAsync(username, limit: 20, offset: _allBoardOffset);
+                    resp = await _apiService.GetUserPinsAsync(username, limit: 12, offset: _allBoardOffset);
                 }
                 else
                 {
@@ -231,26 +299,45 @@ namespace MetroPinry.Views
                     resp = await _apiService.GetPinsPageAsync(_nextPinsUrl);
                 }
 
+                if (sessionId != _loadSessionId) return;
+
                 Action apply = () =>
                 {
+                    if (sessionId != _loadSessionId) return;
+
                     if (resp != null && resp.Results != null && resp.Results.Count > 0)
                     {
+                        Debug.WriteLine(string.Format("LOAD MORE RESP: count={0}, next={1}",
+                            resp.Results.Count, resp.Next ?? "null"));
+
                         if (isAllBoard)
                         {
                             _allBoardOffset += resp.Results.Count;
-                            _allBoardHasMore = !string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset);
+                            _allBoardHasMore = (_boardPins.Count < MaxBoardPins) &&
+                                               (!string.IsNullOrEmpty(resp.Next) || (resp.Count > _allBoardOffset));
                         }
                         else
                         {
                             _nextPinsUrl = NormalizePageUrl(resp.Next);
                         }
 
+                        int added = 0;
                         foreach (var pin in resp.Results)
                         {
+                            if (_boardPins.Count >= MaxBoardPins) break;
                             if (_loadedPinIds.Add(pin.Id))
                             {
                                 _boardPins.Add(pin);
+                                added++;
                             }
+                        }
+                        Debug.WriteLine(string.Format("BOARD APPEND: added={0}, total={1}, next={2}",
+                            added, _boardPins.Count, _nextPinsUrl ?? "null"));
+                        LogMemory("append " + _boardPins.Count);
+
+                        if (added == 0 && !isAllBoard)
+                        {
+                            _nextPinsUrl = null;
                         }
                     }
                     else
@@ -273,35 +360,56 @@ namespace MetroPinry.Views
             }
             finally
             {
-                _isLoadingMore = false;
-                Dispatcher.BeginInvoke(() => SetProgress(false));
+                if (sessionId == _loadSessionId)
+                {
+                    _isLoadingMore = false;
+                    Dispatcher.BeginInvoke(() => SetProgress(false));
+
+                    if (_pendingLoadMore)
+                    {
+                        _pendingLoadMore = false;
+                        var ignored = LoadMorePinsAsync();
+                    }
+                }
             }
         }
-
-        private void OnPinImageFailed(object sender, ExceptionRoutedEventArgs e)
-        {
-            var bmp = sender as System.Windows.Media.Imaging.BitmapImage;
-            Debug.WriteLine("IMAGE FAILED: " + (bmp != null ? bmp.UriSource : null) + " | " + (e.ErrorException != null ? e.ErrorException.Message : ""));
-        }
-
 
         private async void BoardPinsList_ItemRealized(object sender, ItemRealizationEventArgs e)
         {
             if (SelectedBoard == null) return;
-            bool canLoadMore = (SelectedBoard.Id == -1) ? _allBoardHasMore : !string.IsNullOrEmpty(_nextPinsUrl);
-            if (_isLoading || _isLoadingMore || !canLoadMore) return;
-            if (e.ItemKind != LongListSelectorItemKind.Item || e.Container == null) return;
 
-            var pin = e.Container.Content as Pin;
-            if (pin == null || _boardPins.Count == 0) return;
+            bool canLoadMore = (SelectedBoard.Id == -1)
+                ? _allBoardHasMore
+                : !string.IsNullOrEmpty(_nextPinsUrl);
 
-            int currentIdx = _boardPins.IndexOf(pin);
-            if (currentIdx >= _boardPins.Count - 6)
+            if (!canLoadMore || _boardPins.Count >= MaxBoardPins)
+                return;
+
+            bool isNearEnd = false;
+            if (e.ItemKind == LongListSelectorItemKind.ListFooter)
             {
-                await LoadMorePinsAsync();
+                isNearEnd = true;
             }
-        }
+            else if (e.ItemKind == LongListSelectorItemKind.Item && e.Container != null)
+            {
+                var pin = e.Container.Content as Pin;
+                if (pin != null && _boardPins.Count > 0)
+                {
+                    int idx = _boardPins.IndexOf(pin);
+                    isNearEnd = idx >= Math.Max(0, _boardPins.Count - 8);
+                }
+            }
 
+            if (!isNearEnd) return;
+
+            if (_isLoading || _isLoadingMore)
+            {
+                _pendingLoadMore = true;
+                return;
+            }
+
+            await LoadMorePinsAsync();
+        }
 
         private void SetProgress(bool isVisible)
         {
@@ -446,7 +554,9 @@ namespace MetroPinry.Views
 
         private async void OnRefreshAppBarClick(object sender, EventArgs e)
         {
+            PinImageLoader.ResetSession();
             await LoadPinsAsync();
+            ResetBoardScrollToTop();
         }
 
         private async void OnDeleteBoardAppBarClick(object sender, EventArgs e)
@@ -500,6 +610,39 @@ namespace MetroPinry.Views
             {
                 MessageBox.Show("Error deleting board.", AppResources.AppTitle, MessageBoxButton.OK);
             }
+        }
+
+        private void LogMemory(string tag)
+        {
+            long current = Microsoft.Phone.Info.DeviceStatus.ApplicationCurrentMemoryUsage / (1024 * 1024);
+            long peak = Microsoft.Phone.Info.DeviceStatus.ApplicationPeakMemoryUsage / (1024 * 1024);
+            long limit = Microsoft.Phone.Info.DeviceStatus.ApplicationMemoryUsageLimit / (1024 * 1024);
+            Debug.WriteLine(string.Format("MEM [{0}]: {1} MB / peak {2} MB / limit {3} MB", tag, current, peak, limit));
+        }
+
+        ~BoardDetailsPage()
+        {
+            Debug.WriteLine("DISPOSED: BoardDetailsPage");
+        }
+
+        private void ResetBoardScrollToTop()
+        {
+            Dispatcher.BeginInvoke(() =>
+            {
+                if (BoardPinsList != null && _boardPins.Count > 0)
+                {
+                    BoardPinsList.SelectedItem = null;
+                    var firstItem = _boardPins.FirstOrDefault();
+                    if (firstItem != null)
+                    {
+                        try
+                        {
+                            BoardPinsList.ScrollTo(firstItem);
+                        }
+                        catch { }
+                    }
+                }
+            });
         }
     }
 }

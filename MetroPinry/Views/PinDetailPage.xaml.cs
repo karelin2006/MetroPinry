@@ -4,6 +4,7 @@ using System.IO;
 using System.Linq;
 using System.Net.Http;
 using System.Net.Http.Headers;
+using System.Threading;
 using System.Threading.Tasks;
 using System.Windows;
 using System.Windows.Media.Imaging;
@@ -21,6 +22,8 @@ namespace MetroPinry.Views
     {
         public static Pin SelectedPin { get; set; }
         public static Board SourceBoard { get; set; }
+
+        private CancellationTokenSource _imageCts;
 
         public PinDetailPage()
         {
@@ -58,6 +61,26 @@ namespace MetroPinry.Views
                         NavigationService.GoBack();
                     }
                 });
+            }
+        }
+
+        protected override void OnNavigatedFrom(NavigationEventArgs e)
+        {
+            base.OnNavigatedFrom(e);
+
+            if (e.NavigationMode == NavigationMode.Back)
+            {
+                if (_imageCts != null)
+                {
+                    try { _imageCts.Cancel(); } catch { }
+                    _imageCts.Dispose();
+                    _imageCts = null;
+                }
+
+                if (FullImage != null)
+                {
+                    FullImage.Source = null;
+                }
             }
         }
 
@@ -101,8 +124,17 @@ namespace MetroPinry.Views
         {
             if (SelectedPin == null) return;
 
-            Uri imageUri = SelectedPin.DisplayOriginalUrl ?? SelectedPin.DisplayStandardUrl ?? SelectedPin.DisplayThumbnailUrl;
+            // Для отображения на экране берём standard (600px), оригинал оставляем только для скачивания
+            Uri imageUri = SelectedPin.DisplayStandardUrl ?? SelectedPin.DisplayOriginalUrl ?? SelectedPin.DisplayThumbnailUrl;
             if (imageUri == null) return;
+
+            if (_imageCts != null)
+            {
+                try { _imageCts.Cancel(); } catch { }
+                _imageCts.Dispose();
+            }
+            _imageCts = new CancellationTokenSource();
+            var token = _imageCts.Token;
 
             SetLoadingState(true, AppResources.LoadingImage);
 
@@ -116,23 +148,41 @@ namespace MetroPinry.Views
                         client.DefaultRequestHeaders.Authorization =
                             new AuthenticationHeaderValue("Token", StorageService.AuthToken);
                     }
-                    var bytes = await client.GetByteArrayAsync(imageUri);
-                    using (var stream = new MemoryStream(bytes))
+
+                    using (var resp = await client.GetAsync(imageUri, HttpCompletionOption.ResponseContentRead, token))
                     {
-                        var bmp = new BitmapImage();
-                        bmp.SetSource(stream);
-                        FullImage.Source = bmp;
+                        resp.EnsureSuccessStatusCode();
+                        var bytes = await resp.Content.ReadAsByteArrayAsync();
+                        if (token.IsCancellationRequested) return;
+
+                        using (var stream = new MemoryStream(bytes))
+                        {
+                            var bmp = new BitmapImage();
+                            bmp.DecodePixelWidth = 600;
+                            bmp.SetSource(stream);
+                            FullImage.Source = bmp;
+                        }
                     }
                 }
+            }
+            catch (OperationCanceledException)
+            {
+                // штатная отмена при нажатии "Назад"
             }
             catch (Exception ex)
             {
                 System.Diagnostics.Debug.WriteLine("IMAGE LOAD ERROR: " + ex.Message);
-                FullImage.Source = new BitmapImage(imageUri);
+                if (!token.IsCancellationRequested)
+                {
+                    FullImage.Source = new BitmapImage(imageUri);
+                }
             }
             finally
             {
-                SetLoadingState(false);
+                if (!token.IsCancellationRequested)
+                {
+                    SetLoadingState(false);
+                }
             }
         }
 

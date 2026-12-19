@@ -109,6 +109,7 @@
       <DependentUpon>AppResources.resx</DependentUpon>
     </Compile>
     <Compile Include="Models\AuthModels.cs" />
+    <Compile Include="Services\PinImageLoader.cs" />
     <Compile Include="Services\PinryApiService.Boards.cs" />
     <Compile Include="Services\PinryApiService.cs" />
     <Compile Include="Services\SilverlightContractResolver.cs" />

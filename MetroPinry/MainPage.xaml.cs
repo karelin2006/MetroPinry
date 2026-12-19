@@ -517,6 +517,7 @@ namespace MetroPinry
             await LoadMoreSearchPinsAsync();
         }
 
+
         private async void FoundPinsList_ItemRealized(object sender, ItemRealizationEventArgs e)
         {
             if (_isLoadingMoreSearch || string.IsNullOrEmpty(_nextSearchPinsUrl)) return;

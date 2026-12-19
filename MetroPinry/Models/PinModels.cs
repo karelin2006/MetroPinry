@@ -227,14 +227,24 @@ namespace MetroPinry.Models
             {
                 if (Image == null) return null;
 
+                string source = "THUMB";
                 string targetUrl = Image.ResolvedThumbnailUrl;
+                int w = Image.Thumbnail != null ? Image.Thumbnail.Width : -1;
+                int h = Image.Thumbnail != null ? Image.Thumbnail.Height : -1;
+
                 if (string.IsNullOrEmpty(targetUrl))
                 {
+                    source = "STD";
                     targetUrl = Image.ResolvedStandardUrl;
+                    w = Image.Standard != null ? Image.Standard.Width : -1;
+                    h = Image.Standard != null ? Image.Standard.Height : -1;
                 }
                 if (string.IsNullOrEmpty(targetUrl))
                 {
+                    source = "ORIG";
                     targetUrl = Image.ResolvedOriginalUrl;
+                    w = -1;
+                    h = -1;
                 }
 
                 if (string.IsNullOrEmpty(targetUrl)) return null;
@@ -249,6 +259,7 @@ namespace MetroPinry.Models
                 }
             }
         }
+
 
         [JsonIgnore]
         public Uri DisplayStandardUrl

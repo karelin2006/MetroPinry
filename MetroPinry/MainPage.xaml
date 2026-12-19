@@ -17,6 +17,49 @@
         <local:BooleanToVisibilityConverter x:Key="BoolToVisibilityConverter"/>
         <SolidColorBrush x:Key="PinRedBrush" Color="#E60023"/>
         <SolidColorBrush x:Key="CardSurfaceBrush" Color="#181818"/>
+
+        <Style x:Key="NoScrollBarLongListSelectorStyle" TargetType="phone:LongListSelector">
+            <Setter Property="Background" Value="Transparent"/>
+            <Setter Property="Foreground" Value="{StaticResource PhoneForegroundBrush}"/>
+            <Setter Property="Template">
+                <Setter.Value>
+                    <ControlTemplate TargetType="phone:LongListSelector">
+                        <Grid Background="{TemplateBinding Background}">
+                            <VisualStateManager.VisualStateGroups>
+                                <VisualStateGroup x:Name="ScrollStates">
+                                    <VisualStateGroup.Transitions>
+                                        <VisualTransition GeneratedDuration="00:00:00.35"/>
+                                    </VisualStateGroup.Transitions>
+                                    <VisualState x:Name="Scrolling"/>
+                                    <VisualState x:Name="NotScrolling"/>
+                                </VisualStateGroup>
+                            </VisualStateManager.VisualStateGroups>
+                            <Grid Margin="{TemplateBinding Padding}">
+                                <ViewportControl x:Name="ViewportControl"
+                                                 HorizontalContentAlignment="Stretch"
+                                                 VerticalAlignment="Top"/>
+                                <Border Width="0"
+                                        Height="0"
+                                        Visibility="Collapsed"
+                                        IsHitTestVisible="False">
+                                    <ScrollBar x:Name="VerticalScrollBar"
+                                               Orientation="Vertical"
+                                               Visibility="Collapsed"
+                                               IsHitTestVisible="False"
+                                               Opacity="0"
+                                               Width="0"
+                                               Height="0">
+                                        <ScrollBar.Template>
+                                            <ControlTemplate TargetType="ScrollBar"/>
+                                        </ScrollBar.Template>
+                                    </ScrollBar>
+                                </Border>
+                            </Grid>
+                        </Grid>
+                    </ControlTemplate>
+                </Setter.Value>
+            </Setter>
+        </Style>
     </phone:PhoneApplicationPage.Resources>
 
     <Grid x:Name="LayoutRoot" Background="Transparent">
@@ -48,7 +91,9 @@
             <!-- СЕКЦИЯ 1: Лента всех пинов -->
             <phone:PanoramaItem Header="{Binding Path=LocalizedResources.PanoramaFeed, Source={StaticResource LocalizedStrings}}" Width="380">
                 <phone:LongListSelector x:Name="FeedList"
+                                        Style="{StaticResource NoScrollBarLongListSelectorStyle}"
                                         Margin="12,0,0,0"
+                                        Padding="0"
                                         ItemsSource="{Binding RecentPins}"
                                         ItemRealized="FeedList_ItemRealized"
                                         SelectionChanged="OnPinSelectionChanged">
@@ -56,7 +101,7 @@
                     <phone:LongListSelector.ListFooterTemplate>
                         <DataTemplate>
                             <Grid Height="90"
-                                  Margin="0,16,16,40"
+                                  Margin="0,16,16,24"
                                   HorizontalAlignment="Stretch"
                                   Visibility="{Binding HasReachedEnd, ElementName=RootPage, Converter={StaticResource BoolToVisibilityConverter}}">
                                 <TextBlock Text="- end -"
@@ -112,7 +157,9 @@
 
             <!-- СЕКЦИЯ 2: Все публичные доски -->
             <phone:PanoramaItem Header="{Binding Path=LocalizedResources.PanoramaBoards, Source={StaticResource LocalizedStrings}}" Width="420">
-                <phone:LongListSelector Margin="12,0,0,0"
+                <phone:LongListSelector Style="{StaticResource NoScrollBarLongListSelectorStyle}"
+                                        Margin="12,0,0,12"
+                                        Padding="0"
                                         ItemsSource="{Binding Boards}"
                                         LayoutMode="Grid"
                                         GridCellSize="180,180"
@@ -176,7 +223,9 @@
 
                     <phone:LongListSelector x:Name="FoundPinsList"
                                             Grid.Row="1"
-                                            Margin="0,4,0,0"
+                                            Style="{StaticResource NoScrollBarLongListSelectorStyle}"
+                                            Margin="0,4,0,12"
+                                            Padding="0"
                                             LayoutMode="Grid"
                                             GridCellSize="162,200"
                                             ItemRealized="FoundPinsList_ItemRealized"
@@ -294,6 +343,9 @@
                     </StackPanel>
 
                     <phone:LongListSelector Grid.Row="1"
+                                            Style="{StaticResource NoScrollBarLongListSelectorStyle}"
+                                            Margin="0,0,0,12"
+                                            Padding="0"
                                             ItemsSource="{Binding UserBoardsWithAll}"
                                             LayoutMode="Grid"
                                             IsGroupingEnabled="False"
@@ -348,7 +400,7 @@
         <shell:ApplicationBar IsVisible="True"
                               IsMenuEnabled="True"
                               Mode="Default"
-                              Opacity="0.99"
+                              Opacity="1.0"
                               BackgroundColor="#121212"
                               ForegroundColor="White">
             <shell:ApplicationBarIconButton IconUri="/Assets/AppBar/pin.png" Text="add" Click="OnAddAppBarClick"/>

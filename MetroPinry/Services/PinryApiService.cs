@@ -1,5 +1,6 @@
 ﻿using System;
 using System.Collections.Generic;
+using System.Net;
 using System.Net.Http;
 using System.Net.Http.Headers;
 using System.Text;
@@ -21,6 +22,23 @@ namespace MetroPinry.Services
             return baseServer;
         }
 
+        private string NormalizeServerUrl(string serverUrl)
+        {
+            string safeServer = serverUrl.Trim().TrimEnd('/');
+            if (!safeServer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
+                !safeServer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
+            {
+                safeServer = "https://" + safeServer;
+            }
+
+            if (safeServer.EndsWith("/api/v2", StringComparison.OrdinalIgnoreCase))
+            {
+                safeServer = safeServer.Substring(0, safeServer.Length - 7);
+            }
+
+            return safeServer;
+        }
+
         private void AttachAuthToken(HttpClient client)
         {
             client.DefaultRequestHeaders.Add("Accept", "application/json");
@@ -29,6 +47,61 @@ namespace MetroPinry.Services
                 client.DefaultRequestHeaders.Authorization =
                     new AuthenticationHeaderValue("Token", StorageService.AuthToken);
             }
+        }
+
+        private async Task<HttpResponseMessage> PostWithRedirectAsync(
+            HttpClient client,
+            CookieContainer cookieContainer,
+            string url,
+            string jsonBody,
+            int maxRedirects = 5)
+        {
+            string currentUrl = url;
+            for (int i = 0; i < maxRedirects; i++)
+            {
+                var currentUri = new Uri(currentUrl);
+                string origin = currentUri.Scheme + "://" + currentUri.Authority;
+
+                if (client.DefaultRequestHeaders.Contains("Origin"))
+                    client.DefaultRequestHeaders.Remove("Origin");
+                if (client.DefaultRequestHeaders.Contains("Referer"))
+                    client.DefaultRequestHeaders.Remove("Referer");
+
+                client.DefaultRequestHeaders.Add("Origin", origin);
+                client.DefaultRequestHeaders.Add("Referer", origin + "/");
+
+                var content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
+                var response = await client.PostAsync(currentUrl, content);
+
+                int code = (int)response.StatusCode;
+                if (code == 301 || code == 302 || code == 303 || code == 307 || code == 308)
+                {
+                    if (response.Headers.Location != null)
+                    {
+                        var nextUri = response.Headers.Location.IsAbsoluteUri
+                            ? response.Headers.Location
+                            : new Uri(currentUri, response.Headers.Location);
+
+                        // Копируем csrftoken на новый домен/схему (например, с http:// на https://)
+                        var oldCookies = cookieContainer.GetCookies(currentUri);
+                        foreach (Cookie c in oldCookies)
+                        {
+                            if (string.Equals(c.Name, "csrftoken", StringComparison.OrdinalIgnoreCase))
+                            {
+                                cookieContainer.Add(nextUri, new Cookie(c.Name, c.Value, "/", nextUri.Host));
+                            }
+                        }
+
+                        response.Dispose();
+                        currentUrl = nextUri.ToString();
+                        continue;
+                    }
+                }
+
+                return response;
+            }
+
+            throw new Exception("Слишком много перенаправлений (redirect) от сервера.");
         }
 
         // ==========================================
@@ -80,32 +153,21 @@ namespace MetroPinry.Services
             {
                 if (string.IsNullOrWhiteSpace(serverUrl)) return null;
 
-                string safeServer = serverUrl.Trim().TrimEnd('/');
-                if (!safeServer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-                    !safeServer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    safeServer = "https://" + safeServer;
-                }
-
-                if (safeServer.EndsWith("/api/v2", StringComparison.OrdinalIgnoreCase))
-                {
-                    safeServer = safeServer.Substring(0, safeServer.Length - 7);
-                }
-
+                string safeServer = NormalizeServerUrl(serverUrl);
                 string tokenUrl = safeServer + "/api/v2/profile/login/";
                 var serverUri = new Uri(safeServer);
 
-                var cookieContainer = new System.Net.CookieContainer();
+                var cookieContainer = new CookieContainer();
                 var handler = new HttpClientHandler
                 {
-                    AllowAutoRedirect = true,
+                    AllowAutoRedirect = false,
                     CookieContainer = cookieContainer,
                     UseCookies = true
                 };
 
                 using (var client = new HttpClient(handler))
                 {
-                    client.Timeout = TimeSpan.FromSeconds(20);
+                    client.Timeout = TimeSpan.FromSeconds(60);
                     client.DefaultRequestHeaders.Add("Referer", safeServer + "/");
                     client.DefaultRequestHeaders.Add("Origin", safeServer);
                     client.DefaultRequestHeaders.Add("Accept", "application/json, text/plain, */*");
@@ -118,8 +180,21 @@ namespace MetroPinry.Services
                         try
                         {
                             var warmupResp = await client.GetAsync(safeServer + path);
-                            var cookies = cookieContainer.GetCookies(serverUri);
-                            foreach (System.Net.Cookie c in cookies)
+                            var targetUri = serverUri;
+
+                            // Если сервер отдал редирект на warmup — идём за ним (часто это http -> https)
+                            int status = (int)warmupResp.StatusCode;
+                            if ((status == 301 || status == 302 || status == 307 || status == 308) && warmupResp.Headers.Location != null)
+                            {
+                                var nextUri = warmupResp.Headers.Location.IsAbsoluteUri
+                                    ? warmupResp.Headers.Location
+                                    : new Uri(serverUri, warmupResp.Headers.Location);
+                                targetUri = nextUri;
+                                warmupResp = await client.GetAsync(nextUri);
+                            }
+
+                            var cookies = cookieContainer.GetCookies(targetUri);
+                            foreach (Cookie c in cookies)
                             {
                                 if (string.Equals(c.Name, "csrftoken", StringComparison.OrdinalIgnoreCase))
                                 {
@@ -138,7 +213,7 @@ namespace MetroPinry.Services
                                     if (match.Success)
                                     {
                                         csrfToken = match.Groups[1].Value;
-                                        cookieContainer.Add(serverUri, new System.Net.Cookie("csrftoken", csrfToken, "/", serverUri.Host));
+                                        cookieContainer.Add(targetUri, new Cookie("csrftoken", csrfToken, "/", targetUri.Host));
                                         break;
                                     }
                                 }
@@ -151,17 +226,23 @@ namespace MetroPinry.Services
                     if (string.IsNullOrEmpty(csrfToken))
                     {
                         csrfToken = Guid.NewGuid().ToString("N");
-                        cookieContainer.Add(serverUri, new System.Net.Cookie("csrftoken", csrfToken, "/", serverUri.Host));
+                        cookieContainer.Add(serverUri, new Cookie("csrftoken", csrfToken, "/", serverUri.Host));
                     }
 
                     client.DefaultRequestHeaders.Add("X-CSRFToken", csrfToken);
 
                     var payload = new { username = username, password = password };
                     string jsonBody = JsonConvert.SerializeObject(payload);
-                    var content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
 
-                    var response = await client.PostAsync(tokenUrl, content);
+                    var response = await PostWithRedirectAsync(client, cookieContainer, tokenUrl, jsonBody);
                     string responseBody = await response.Content.ReadAsStringAsync();
+
+                    // Сохраняем финальный URL (если был редирект с http:// на https://)
+                    if (response.RequestMessage != null && response.RequestMessage.RequestUri != null)
+                    {
+                        var finalUri = response.RequestMessage.RequestUri;
+                        safeServer = finalUri.Scheme + "://" + finalUri.Authority;
+                    }
 
                     if (response.IsSuccessStatusCode)
                     {
@@ -202,9 +283,14 @@ namespace MetroPinry.Services
                         }
                         catch
                         {
-                            if (response.StatusCode == System.Net.HttpStatusCode.Forbidden)
+                            if (response.StatusCode == HttpStatusCode.Forbidden)
                             {
                                 userMessage = "Ошибка 403: сервер отклонил CSRF токен.";
+                            }
+                            else if (response.StatusCode != HttpStatusCode.BadRequest &&
+                                     response.StatusCode != HttpStatusCode.Unauthorized)
+                            {
+                                userMessage = string.Format("Ошибка сервера ({0}). Проверьте адрес и настройки SSL.", (int)response.StatusCode);
                             }
                         }
 
@@ -231,25 +317,14 @@ namespace MetroPinry.Services
             {
                 if (string.IsNullOrWhiteSpace(serverUrl)) return false;
 
-                string safeServer = serverUrl.Trim().TrimEnd('/');
-                if (!safeServer.StartsWith("http://", StringComparison.OrdinalIgnoreCase) &&
-                    !safeServer.StartsWith("https://", StringComparison.OrdinalIgnoreCase))
-                {
-                    safeServer = "https://" + safeServer;
-                }
-
-                if (safeServer.EndsWith("/api/v2", StringComparison.OrdinalIgnoreCase))
-                {
-                    safeServer = safeServer.Substring(0, safeServer.Length - 7);
-                }
-
+                string safeServer = NormalizeServerUrl(serverUrl);
                 string regUrl = safeServer + "/api/v2/profile/users/";
                 var serverUri = new Uri(safeServer);
 
-                var cookieContainer = new System.Net.CookieContainer();
+                var cookieContainer = new CookieContainer();
                 var handler = new HttpClientHandler
                 {
-                    AllowAutoRedirect = true,
+                    AllowAutoRedirect = false,
                     CookieContainer = cookieContainer,
                     UseCookies = true
                 };
@@ -269,8 +344,20 @@ namespace MetroPinry.Services
                         try
                         {
                             var warmupResp = await client.GetAsync(safeServer + path);
-                            var cookies = cookieContainer.GetCookies(serverUri);
-                            foreach (System.Net.Cookie c in cookies)
+                            var targetUri = serverUri;
+
+                            int status = (int)warmupResp.StatusCode;
+                            if ((status == 301 || status == 302 || status == 307 || status == 308) && warmupResp.Headers.Location != null)
+                            {
+                                var nextUri = warmupResp.Headers.Location.IsAbsoluteUri
+                                    ? warmupResp.Headers.Location
+                                    : new Uri(serverUri, warmupResp.Headers.Location);
+                                targetUri = nextUri;
+                                warmupResp = await client.GetAsync(nextUri);
+                            }
+
+                            var cookies = cookieContainer.GetCookies(targetUri);
+                            foreach (Cookie c in cookies)
                             {
                                 if (string.Equals(c.Name, "csrftoken", StringComparison.OrdinalIgnoreCase))
                                 {
@@ -286,7 +373,7 @@ namespace MetroPinry.Services
                     if (string.IsNullOrEmpty(csrfToken))
                     {
                         csrfToken = Guid.NewGuid().ToString("N");
-                        cookieContainer.Add(serverUri, new System.Net.Cookie("csrftoken", csrfToken, "/", serverUri.Host));
+                        cookieContainer.Add(serverUri, new Cookie("csrftoken", csrfToken, "/", serverUri.Host));
                     }
 
                     client.DefaultRequestHeaders.Add("X-CSRFToken", csrfToken);
@@ -300,9 +387,7 @@ namespace MetroPinry.Services
                     };
 
                     string jsonBody = JsonConvert.SerializeObject(payload);
-                    var content = new StringContent(jsonBody, Encoding.UTF8, "application/json");
-
-                    var response = await client.PostAsync(regUrl, content);
+                    var response = await PostWithRedirectAsync(client, cookieContainer, regUrl, jsonBody);
                     string responseBody = await response.Content.ReadAsStringAsync();
 
                     if (response.IsSuccessStatusCode)

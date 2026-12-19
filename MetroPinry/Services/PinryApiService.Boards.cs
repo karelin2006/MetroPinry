@@ -14,7 +14,7 @@ namespace MetroPinry.Services
         // ДОСКИ: ВЫБОРКА ПИНОВ КОНКРЕТНОЙ ДОСКИ
         // ==========================================
 
-        public async Task<PinResponse> GetBoardPinsAsync(int boardId, string boardName)
+        public async Task<PinResponse> GetBoardPinsAsync(int boardId, string boardName, int limit = 12)
         {
             try
             {
@@ -22,8 +22,9 @@ namespace MetroPinry.Services
                 {
                     AttachAuthToken(client);
 
-                    string url = string.Format("{0}/api/v2/pins/?format=json&ordering=-id&limit=50&offset=0&pins__id={1}&_nocache={2}",
-                        GetBaseUrl(), boardId, DateTime.Now.Ticks);
+                    int safeLimit = Math.Max(1, limit);
+                    string url = string.Format("{0}/api/v2/pins/?format=json&ordering=-id&limit={1}&offset=0&pins__id={2}&_nocache={3}",
+                        GetBaseUrl(), safeLimit, boardId, DateTime.Now.Ticks);
 
                     System.Diagnostics.Debug.WriteLine("FETCHING BOARD PINS: " + url);
 
@@ -43,6 +44,7 @@ namespace MetroPinry.Services
 
             return new PinResponse { Results = new List<Pin>() };
         }
+
 
         // ==========================================
         // ДОСКИ: СПИСКИ И УПРАВЛЕНИЕ
