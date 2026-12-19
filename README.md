@@ -2,15 +2,6 @@
 
 A native, unofficial Windows Phone 8.1 client for [Pinry](https://github.com/pinry/pinry), built with C# and XAML. Designed with a strict focus on the authentic Metro UI design language and optimized for the hardware constraints of retro Windows Phone devices.
 
-## Features
-
-- **Full Authentication Support:** Login via standard credentials (automatically handles registration), API tokens, or browse anonymously in Guest mode.
-- **Pin & Board Management:** Complete CRUD (Create, Read, Update, Delete) operations available via custom fast-response context menus.
-- **Global Search:** Search through pins and boards directly from the app.
-- **Authentic Metro Experience:** Adheres strictly to WP8.1 design guidelines (ApplicationBar, LongListSelector, typography, and dynamic placeholders).
-- **Performance Optimized:** Implements memory-efficient image loading (`DecodePixelWidth`) to prevent `OutOfMemoryException` crashes on low-RAM devices while maintaining high-resolution imagery.
-- **Custom Gestures:** Overrides system defaults to provide a responsive 300ms "Hold" gesture for context menus.
-
 ## Screenshots
 
 <table>
@@ -41,6 +32,18 @@ A native, unofficial Windows Phone 8.1 client for [Pinry](https://github.com/pin
 - A Windows Phone 8.1 device (developer-unlocked) or Windows Phone 8.1 Emulator.
 - A running instance of the Pinry server (accessible via HTTP/HTTPS).
 - Visual Studio 2015 (if building from source).
+
+## HTTPS / TLS Compatibility (Windows Phone 8.1)
+
+Windows Phone 8.1 does not support TLS 1.3 or certain modern cipher suites (such as `CHACHA20`). If your self-hosted Pinry instance runs behind Nginx over HTTPS and the app fails to connect, enable TLS 1.2 with legacy-compatible ciphers in your server block:
+
+```nginx
+ssl_protocols TLSv1.2 TLSv1.3;
+ssl_ciphers 'ECDHE-ECDSA-AES128-GCM-SHA256:ECDHE-RSA-AES128-GCM-SHA256:ECDHE-ECDSA-AES256-GCM-SHA384:ECDHE-RSA-AES256-GCM-SHA384:ECDHE-RSA-AES128-SHA256:ECDHE-RSA-AES256-SHA384:ECDHE-RSA-AES128-SHA:ECDHE-RSA-AES256-SHA:AES128-SHA256:AES256-SHA256:AES128-SHA:AES256-SHA';
+ssl_prefer_server_ciphers on;
+```
+
+The client also automatically follows `http://` → `https://` redirects and preserves `csrftoken` cookies during login and registration.
 
 ## Installation (Sideloading)
 
